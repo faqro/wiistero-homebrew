@@ -76,7 +76,7 @@ git clone https://github.com/faqro/wiistero-homebrew && cd wiistero-homebrew
 export DEVKITPRO=/opt/devkitpro
 cmake -S . -B build-3ds -DCMAKE_TOOLCHAIN_FILE=toolchains/3DSToolchain.cmake        # core fetched at the tag in core.lock
 cmake --build build-3ds -j                         # library + examples/basic-room + tests/hardware + wiistero_makefile
-cmake --build build-3ds --target wiistero_pack     # build-3ds/wiistero-core/pack/stage = the release pack
+cmake --build build-3ds --target wiistero_pack     # stages the release pack (path: WIISTERO_PACK_STAGE_DIR in build-3ds/CMakeCache.txt)
 ```
 
 Developing the core and a console module together: clone both next to each other and add `-DWIISTERO_CORE_DIR=../wiistero`.

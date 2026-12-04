@@ -54,15 +54,19 @@ jobs:
       - name: Build (library, examples, hardware test app)
         run: cmake --build build -j
       - name: Stage the pre-built pack
-        run: cmake --build build --target wiistero_pack
+        run: |
+          cmake --build build --target wiistero_pack
+          # Where the stage lands depends on how the core was added (fetched from core.lock or a local checkout): ask CMake.
+          stage="$(sed -n 's/^WIISTERO_PACK_STAGE_DIR:INTERNAL=//p' build/CMakeCache.txt)"
+          test -d "$stage"
+          echo "WIISTERO_STAGE=$stage" >> "$GITHUB_ENV"
       - name: A game builds against the pack without compiling Wiistero
         run: |
           toolchain=$GITHUB_WORKSPACE/toolchains/WiiToolchain.cmake
           if [ "${{ inputs.platform }}" = "3ds" ]; then toolchain=$GITHUB_WORKSPACE/toolchains/3DSToolchain.cmake; fi
-          core_dir=build/_deps/wiistero_core-src
-          if [ -n "${{ inputs.core_ref }}" ]; then core_dir=core; fi
+          core_dir="$(sed -n 's/^WIISTERO_CORE_SOURCE_DIR:INTERNAL=//p' build/CMakeCache.txt)"
           cmake -S $core_dir/tests/consumer-pack -B build-consumer -DCMAKE_TOOLCHAIN_FILE=$toolchain \
-                -DCMAKE_PREFIX_PATH=$GITHUB_WORKSPACE/build/wiistero-core/pack/stage
+                -DCMAKE_PREFIX_PATH=$WIISTERO_STAGE
           cmake --build build-consumer
       - name: Package the Wii SD card layout for the hardware tests
         if: inputs.platform == 'wii'
@@ -86,4 +90,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stage-${{ inputs.platform }}
-          path: build/wiistero-core/pack/stage
+          path: ${{ env.WIISTERO_STAGE }}
