@@ -1,0 +1,27 @@
+# The console hardware-test apps. The scripted scenarios (agent.hpp), the orchestrator (run-hardware.mjs) and the Trystero
+# interop harness live in the core repository (tests/hardware, tests/interop); this directory only holds the per-console
+# entry points and the SD card layout. See docs/hardware-testing.md.
+set(WIISTERO_CORE_TESTS "${WIISTERO_CORE_DIR}/tests")
+include_directories(${WIISTERO_CORE_DIR}/src ${WIISTERO_CORE_TESTS}/hardware ${WIISTERO_CORE_TESTS}/interop)
+
+if(WIISTERO_HOMEBREW_PLATFORM STREQUAL "wii")
+    # Wii app: link order puts wiistero (and its WebRTC stack) before libogc's own dependencies.
+    add_executable(wiistero_hwtest wii_main.cpp)
+    target_link_libraries(wiistero_hwtest PRIVATE wiistero fat wiiuse bte ogc m)
+    find_program(WIISTERO_ELF2DOL elf2dol HINTS $ENV{DEVKITPRO}/tools/bin)
+    if(WIISTERO_ELF2DOL)
+        add_custom_command(TARGET wiistero_hwtest POST_BUILD
+            COMMAND ${WIISTERO_ELF2DOL} $<TARGET_FILE:wiistero_hwtest> ${CMAKE_CURRENT_BINARY_DIR}/boot.dol
+            COMMENT "Creating boot.dol")
+    endif()
+else()
+    # 3DS app: converted to a .3dsx with devkitPro's 3dsxtool.
+    add_executable(wiistero_hwtest_3ds 3ds_main.cpp)
+    target_link_libraries(wiistero_hwtest_3ds PRIVATE wiistero ctru m)
+    find_program(WIISTERO_3DSXTOOL 3dsxtool HINTS $ENV{DEVKITPRO}/tools/bin)
+    if(WIISTERO_3DSXTOOL)
+        add_custom_command(TARGET wiistero_hwtest_3ds POST_BUILD
+            COMMAND ${WIISTERO_3DSXTOOL} $<TARGET_FILE:wiistero_hwtest_3ds> ${CMAKE_CURRENT_BINARY_DIR}/wiistero_hwtest_3ds.3dsx
+            COMMENT "Creating wiistero_hwtest_3ds.3dsx")
+    endif()
+endif()

@@ -1,0 +1,14 @@
+# Copy this file to sd:/wiistero/hwtest.ini (without ".example") and edit it.
+# Lines starting with # are comments.
+
+# IP address of the PC that runs  node run-hardware.mjs  (it prints this address when it starts).
+host=192.168.1.50
+
+# Control port; must match --port of run-hardware.mjs (default 7777).
+port=7777
+
+# Trust store for wss:// relays (used by the --public scenarios). Mozilla's bundle from https://curl.se/ca/cacert.pem
+ca=sd:/wiistero/cacert.pem
+
+# Optional: milliseconds between Client::update() calls; 0 = once per video frame (~60 Hz).
+update-ms=0

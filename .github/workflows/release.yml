@@ -1,0 +1,137 @@
+name: release
+
+# Every time VERSION or core.lock changes on main (that is what core-bump.yml does for each core release), and no release for
+# v<VERSION> exists yet, this builds the Wii and 3DS packs, attests them and publishes them as the GitHub release v<VERSION>.
+# Nothing else has to happen: games reference this repository by URL and that tag (docs/using.md).
+#
+# Platform-only fixes: bump VERSION to <core version>-p<K> (for example 0.27.0r5-p1); core.lock keeps pointing at the core tag.
+on:
+  push:
+    branches: [main]
+    paths: [VERSION, core.lock]
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: 'Rebuild and replace the assets of an existing release for the current VERSION'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      stage: ${{ steps.plan.outputs.stage }}
+      core_git: ${{ steps.plan.outputs.core_git }}
+      core_tag: ${{ steps.plan.outputs.core_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          tag="v$version"
+          core_git="$(sed -n 's/^git = "\(.*\)"/\1/p' core.lock)"
+          core_tag="$(sed -n 's/^tag = "\(.*\)"/\1/p' core.lock)"
+          # The release is named after the core release it was built against (plus an optional -pK platform patch).
+          if [ "v${version%-p*}" != "${core_tag%-p*}" ]; then
+            echo "VERSION ($version) does not match core.lock ($core_tag) apart from a -pK suffix"; exit 1
+          fi
+          stage="$(echo "${version%-p*}" | sed -E 's/^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc|r)[0-9]+$/\1/')"
+          build=true
+          if gh release view "$tag" >/dev/null 2>&1 && [ "${{ github.event.inputs.rebuild }}" != "true" ]; then
+            echo "Release $tag already exists"; build=false
+          fi
+          {
+            echo "build=$build"; echo "version=$version"; echo "tag=$tag"; echo "stage=$stage"
+            echo "core_git=$core_git"; echo "core_tag=$core_tag"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [wii, 3ds]
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: ${{ matrix.platform }}
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ github.sha }}
+
+  pack:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Core tooling at the pinned tag
+        run: git clone --depth 1 --branch "${{ needs.plan.outputs.core_tag }}" "${{ needs.plan.outputs.core_git }}" core
+      - uses: actions/download-artifact@v4
+        with:
+          path: stages
+          pattern: stage-*
+      - name: Create the packs
+        run: |
+          deps="--dependency mbedtls=$(sed -n 's/^set(WIISTERO_MBEDTLS_VERSION "\([^"]*\)".*/\1/p' core/cmake/dependencies.cmake)"
+          deps="$deps --dependency libdatachannel=$(sed -n 's/^set(WIISTERO_LIBDATACHANNEL_TAG "\([^"]*\)".*/\1/p' core/cmake/dependencies.cmake)"
+          common="--out dist --git https://github.com/${{ github.repository }} --tag ${{ needs.plan.outputs.tag }} --commit ${{ github.sha }} --core-version ${{ needs.plan.outputs.core_tag }} $deps"
+          python3 core/scripts/make_pack.py --stage stages/stage-wii --target wii-ppc --module platforms/wii \
+            --toolchain "devkitPPC 16.2.0 (devkitpro/devkitppc)" $common
+          python3 core/scripts/make_pack.py --stage stages/stage-3ds --target 3ds-armv6k --module platforms/3ds \
+            --toolchain "devkitARM 16.1.0 (devkitpro/devkitarm)" $common
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/wiistero-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: dist
+
+  release:
+    needs: [plan, pack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: dist
+      - name: Checksums
+        run: (cd dist && sha256sum wiistero-* > SHA256SUMS)
+      - name: Release notes
+        run: |
+          cat > notes.md <<EOF
+          Wiistero console packs for Nintendo Wii and Nintendo 3DS, built against core ${{ needs.plan.outputs.core_tag }}.
+
+          \`\`\`cmake
+          include(WiisteroFetch.cmake)   # from the core repository at ${{ needs.plan.outputs.core_tag }}
+          wiistero_use_prebuilt(TARGET wii-ppc GIT ${{ github.server_url }}/${{ github.repository }} TAG ${{ needs.plan.outputs.tag }})
+          \`\`\`
+
+          Targets: wii-ppc, 3ds-armv6k (the 3DS pack also contains wiistero.mk for plain devkitARM Makefiles). See docs/using.md.
+          EOF
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          if [ "${{ needs.plan.outputs.stage }}" != "r" ]; then flags="--prerelease"; fi
+          gh release create "${{ needs.plan.outputs.tag }}" dist/* $flags --target "${{ github.sha }}" \
+            --title "${{ needs.plan.outputs.tag }}" --notes-file notes.md \
+            || gh release upload "${{ needs.plan.outputs.tag }}" dist/* --clobber

@@ -1,0 +1,81 @@
+name: ci
+
+# Path-filtered: the Wii job runs only when the Wii module (or something shared) changed, the 3DS job only when the 3DS
+# module (or something shared) changed. `ci-required` is the one status check to require in branch protection.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      wii: ${{ steps.filter.outputs.wii }}
+      threeds: ${{ steps.filter.outputs.threeds }}
+      common: ${{ steps.filter.outputs.common }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            wii:
+              - 'platforms/wii/**'
+              - 'toolchains/WiiToolchain.cmake'
+              - 'toolchains/devkitPPC.cmake'
+              - 'examples/basic-room/wii_main.cpp'
+              - 'tests/hardware/wii_main.cpp'
+              - 'tests/hardware/sd-template/**'
+            threeds:
+              - 'platforms/3ds/**'
+              - 'toolchains/3DSToolchain.cmake'
+              - 'examples/basic-room/3ds_main.cpp'
+              - 'tests/hardware/3ds_main.cpp'
+            common:
+              - 'platforms/common/**'
+              - 'cmake/**'
+              - 'CMakeLists.txt'
+              - 'core.lock'
+              - 'VERSION'
+              - 'examples/CMakeLists.txt'
+              - 'tests/hardware/CMakeLists.txt'
+              - '.github/workflows/build.yml'
+              - '.github/workflows/ci.yml'
+
+  wii:
+    needs: changes
+    if: needs.changes.outputs.wii == 'true' || needs.changes.outputs.common == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: wii
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ github.sha }}
+
+  threeds:
+    needs: changes
+    if: needs.changes.outputs.threeds == 'true' || needs.changes.outputs.common == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: 3ds
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ github.sha }}
+
+  ci-required:
+    if: always()
+    needs: [changes, wii, threeds]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job that ran passed
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required job failed or was cancelled"; exit 1
+          fi

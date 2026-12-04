@@ -1,0 +1,4 @@
+# The Wiistero core this repository builds against (pinned by git URL + tag; see cmake/WiisteroCore.cmake).
+# Updated by .github/workflows/core-bump.yml.
+git = "https://github.com/faqro/wiistero"
+tag = "v0.27.0a4"
