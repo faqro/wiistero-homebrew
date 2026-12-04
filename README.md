@@ -72,7 +72,7 @@ How all of this fits together, and the one-time repository setup: the core's [do
 
 ## Contributing a new console or toolchain family
 
-A platform for another toolchain family (PS Vita, GameCube, Wii U, ...) belongs in its own repository, or here if it shares this repository's
+The Wii U, PS Vita, PS3, and PSP platforms are planned for this repository. A platform for another toolchain family (GameCube, Wii U, ...) belongs in its own repository, or here if it shares this repository's
 devkitPro shims. It needs a platform module ([how](https://github.com/faqro/wiistero/blob/main/docs/platforms.md#writing-a-platform-module)),
 a `CMakeLists.txt` like this one's, and the workflow files above; nothing has to be registered with the core.
 
