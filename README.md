@@ -61,9 +61,11 @@ docs/                                      wii.md, 3ds.md, hardware-testing.md, 
 
 * `ci.yml` is path-filtered: the Wii job runs only when the Wii module (or something both share) changes; the 3DS job likewise.
 * `core-bump.yml` follows the core: when a new core release appears it opens a pull request updating `core.lock` and `VERSION`, and it merges
-  itself when CI passes.
-* `release.yml` publishes the GitHub release `v<VERSION>` with the `wii-ppc` and `3ds-armv6k` packs (attested), whenever `VERSION` or
-  `core.lock` changes on `main` and that release does not exist yet. A platform-only fix is released by setting `VERSION` to `<core version>-p<K>`.
+  itself when CI passes. That only updates this repository; it does not build or publish a release.
+* `release.yml` runs **only when you publish a GitHub release** here (or start it by hand for an existing release tag): create a release whose tag
+  is `v<VERSION>` (for example `v0.27.0a4`; mark a/b/rc versions as pre-releases) and the workflow builds both consoles at that tag and attaches
+  the attested `wii-ppc` and `3ds-armv6k` packs to it. It never creates a release itself. A platform-only fix is released by setting `VERSION` to
+  `<core version>-p<K>` and releasing that tag.
 * `canary.yml` is called by the core's CI so that a core change that breaks a console fails before it merges.
 
 How all of this fits together, and the one-time repository setup: the core's [docs/ci.md](https://github.com/faqro/wiistero/blob/main/docs/ci.md).

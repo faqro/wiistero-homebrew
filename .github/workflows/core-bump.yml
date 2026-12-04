@@ -1,7 +1,7 @@
 name: core-bump
 
 # Follows the Wiistero core: when a new core release exists, opens a pull request that updates core.lock and VERSION.
-# CI runs on it (build, pack, consumer link test); when it passes it merges itself, and release.yml then publishes the packs.
+# CI runs on it (build, pack, consumer link test); when it passes it merges itself. Publishing packs is a separate, explicit step: create a release for the new tag (release.yml).
 #
 # Triggers: the core's release workflow sends a `core-release` dispatch (needs a token there), and a schedule polls in case
 # it did not (git ls-remote needs no credentials for a public core).
@@ -53,6 +53,6 @@ jobs:
           git commit -am "Build against core $newest"
           git push origin "$branch"
           gh pr create --base main --head "$branch" --title "Build against core $newest" \
-            --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. CI builds both consoles; merging publishes the packs as $newest."
+            --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. CI builds both consoles; after merging, create a release $newest to build and publish the packs."
           # Merges itself once the required checks pass (needs "Allow auto-merge" and a branch protection rule on ci-required).
           gh pr merge "$branch" --auto --squash || echo "auto-merge is not enabled for this repository; merge the PR by hand"
