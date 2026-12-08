@@ -12,8 +12,8 @@ The Wiistero core itself is not in this repository: it is pulled in at the versi
 | `wii-ppc` | [`platforms/wii`](platforms/wii) | devkitPPC 16.x, libogc | `boot.dol`, and the pre-built pack |
 | `3ds-armv6k` | [`platforms/3ds`](platforms/3ds) | devkitARM 16.x, libctru | `.3dsx`, and the pre-built pack (with `wiistero.mk`) |
 
-Status: both ports build with the complete WebRTC stack and passed the interoperability scenarios against unmodified Trystero 0.27.0 in the
-Dolphin and Azahar emulators. They have **not** been run on real hardware yet: [docs/wii.md](docs/wii.md), [docs/3ds.md](docs/3ds.md).
+Status: both ports build with the complete WebRTC stack, passed the interoperability scenarios against unmodified Trystero 0.27.0 in the
+Dolphin and Azahar emulators, and **passed the real-hardware release gate** on a Wii and a 3DS (release `v0.27.0a5`, verified by the maintainer): [docs/wii.md](docs/wii.md), [docs/3ds.md](docs/3ds.md).
 
 ## Use it in a game
 

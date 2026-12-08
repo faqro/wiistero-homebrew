@@ -15,12 +15,11 @@ Everything on this page is about the Wii module; how to use Wiistero in a game i
 | Platform layer (`platforms/wii/`): `net_*` sockets, DNS, entropy, clock, mbedTLS hooks | **Runs** — verified in the Dolphin emulator |
 | WebRTC engine on the Wii (libdatachannel + libjuice + usrsctp + mbedTLS on libogc) | **Ported and verified in Dolphin**: ICE (host and STUN-reflexive candidates), DTLS, SCTP data channels, interop with unmodified Trystero 0.27.0 |
 | TLS (`wss://`) with certificate verification | **Verified in Dolphin** against the real public Nostr relays and MQTT brokers |
-| Real Wii **hardware** ↔ browser/Trystero test | **Not done.** Everything is ready to run: [hardware-testing.md](hardware-testing.md) |
+| Real Wii **hardware** ↔ browser/Trystero test | **Passed** — the release gate in [hardware-testing.md](hardware-testing.md) was verified on a console with release `v0.27.0a5` |
 
 The emulator is a good proxy (the *exact* PowerPC binary runs on Dolphin's emulated IOS network stack, libogc and
-SD card) but it is not a console. It cannot tell us about real Wi-Fi/IOS behaviour, real CPU speed and memory pressure,
-or the console's own clock. Do not treat Wiistero as Wii-ready until the hardware gate in
-[hardware-testing.md](hardware-testing.md) has passed on a console. Items that are explicitly *unverified* are listed
+SD card) but it is not a console, so the release gate in [hardware-testing.md](hardware-testing.md) is run on a real Wii; it has
+passed (release `v0.27.0a5`, verified by the maintainer). Items that are still *unverified* (for example long-session memory) are listed
 in [Known gaps](#known-gaps).
 
 ## What has been verified
@@ -99,8 +98,8 @@ Without a local toolchain use the image CI uses (pinned by digest in `.github/wo
 6. **Memory and CPU.** ✅ Numbers above. Defaults of the test agent: `maxPeers = 4`, `maxMessageBytes = 512 KiB`,
    `maxReceiveBytes = 2 MiB`; library defaults are larger (see `ResourceLimits`). *Hardware to confirm:* sustained
    memory over a long session (the 10-minute soak in [hardware-testing.md](hardware-testing.md)).
-7. **Hardware test (release gate).** ⬜ Pending, owned by the maintainer: procedure, tooling and checklist in
-   [hardware-testing.md](hardware-testing.md).
+7. **Hardware test (release gate).** ✅ Passed on a real Wii with release `v0.27.0a5` (verified by the maintainer); procedure, tooling and checklist in
+   [hardware-testing.md](hardware-testing.md). Repeat it before each release.
 
 ## Port notes (for maintainers)
 

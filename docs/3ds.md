@@ -15,14 +15,13 @@ console-specific helpers in `platforms/common/`. How to use Wiistero in a game i
 | Platform layer (`platforms/3ds/`): libctru `soc:U` sockets, DNS, hardware RNG, clock, mbedTLS hooks, thread creation | **Runs** — verified in the Azahar emulator |
 | WebRTC engine on the 3DS (libdatachannel + libjuice + usrsctp + mbedTLS on libctru) | **Runs and passes the interop scenarios in Azahar** against unmodified Trystero 0.27.0 (see below) |
 | TLS (`wss://`) with certificate verification | **Verified in Azahar** against the real public Nostr relays and MQTT brokers |
-| Real 3DS **hardware** | **Not done** |
+| Real 3DS **hardware** | **Passed** — the release gate ([hardware-testing.md](hardware-testing.md)) was verified on a console with release `v0.27.0a5` |
 
 The emulator is a proxy, not a console. Azahar implements the system services (`soc:U`, `ps:ps`, `apt`, ...) in
 software on top of the host's network stack and random number generator, and runs the ARM11 code through a JIT at host
 speed. It cannot tell us about the real Wi-Fi/`soc:U` behaviour, real CPU speed (PBKDF2 will be much slower), memory
-pressure (the 3DS has far less RAM than the emulator's host) or the console's own clock. Do not treat Wiistero as
-3DS-ready until [the hardware checks](#testing) have passed on a console. Items that are explicitly *unverified* are
-listed in [Known gaps](#known-gaps).
+pressure (the 3DS has far less RAM than the emulator's host) or the console's own clock. That is why the release gate runs on a real 3DS;
+it has passed (release `v0.27.0a5`, verified by the maintainer). Items that are still *unverified* are listed in [Known gaps](#known-gaps).
 
 ## Testing
 

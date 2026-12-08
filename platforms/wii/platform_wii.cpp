@@ -1,6 +1,6 @@
 // Nintendo Wii platform layer (devkitPPC + libogc).
 //
-// STATUS: builds with devkitPPC and runs in the Dolphin emulator (see docs/wii.md); not yet run on real hardware.
+// STATUS: builds with devkitPPC, runs in the Dolphin emulator and passed the real-hardware release gate (see docs/wii.md).
 #include <gccore.h>
 #include <network.h>
 #include <ogc/es.h>

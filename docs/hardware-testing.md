@@ -4,7 +4,8 @@ This is the release gate from [wii.md](wii.md): the same interoperability scenar
 with the Wiistero peer running **on a Wii** and unmodified Trystero 0.27.0 running on your PC (and, optionally, in a
 browser). You only need a Wii with the Homebrew Channel, an SD card, and a PC on the same network.
 
-The test program was already run end to end on the PowerPC build inside the Dolphin emulator (see
+The release gate has been passed on a real Wii and a real 3DS (release `v0.27.0a5`, verified by the maintainer); repeat it before each release.
+The test program was also run end to end on the PowerPC build inside the Dolphin emulator (see
 [Evidence](#evidence-from-the-emulator)); the console run adds what an emulator cannot: the real Wi-Fi/IOS stack, real
 timing, memory and CPU limits, and the real clock.
 
