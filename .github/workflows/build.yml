@@ -1,7 +1,7 @@
 name: build
 
-# Builds one console platform module in its pinned devkitPro container. Called by this repository's ci.yml and release.yml and
-# by canary.yml (which wiistero's own CI calls). Nothing here is specific to which core version is built: leave core_ref empty
+# Builds one console platform module in its pinned devkitPro container. Called by this repository's ci.yml, core-bump.yml and
+# release.yml. Nothing here is specific to which core version is built: leave core_ref empty
 # to build against the tag in core.lock.
 on:
   workflow_call:

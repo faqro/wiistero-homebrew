@@ -54,19 +54,19 @@ platforms/common                           code both consoles share: pipe()/poll
 examples/basic-room                        a minimal room for each console
 tests/hardware                             the console test apps (the scenarios and the PC-side orchestrator are in the core repository)
 docs/                                      wii.md, 3ds.md, hardware-testing.md, using.md
-.github/workflows                          ci (path-filtered), build (reusable), canary (called by the core), core-bump, release
+.github/workflows                          ci (path-filtered), build (reusable), core-bump, release
 ```
 
 ## Automatic builds
 
 * `ci.yml` is path-filtered: the Wii job runs only when the Wii module (or something both share) changes; the 3DS job likewise.
-* `core-bump.yml` follows the core: when a new core release appears it opens a pull request updating `core.lock` and `VERSION`, and it merges
-  itself when CI passes. That only updates this repository; it does not build or publish a release.
+* `core-bump.yml` follows the core: when a new core release appears it pushes a branch updating `core.lock` and `VERSION`, **builds the Wii and 3DS
+  modules on it (the only place the consoles are built for a core change; the core's own CI builds no console)**, and only if both builds pass opens a pull request and
+  merges it. That only updates this repository; it does not publish a release. `ci.yml` skips the bump branch and the commit that merges it.
 * `release.yml` runs **only when you publish a GitHub release** here (or start it by hand for an existing release tag): create a release whose tag
   is `v<VERSION>` (for example `v0.27.0a4`; mark a/b/rc versions as pre-releases) and the workflow builds both consoles at that tag and attaches
   the attested `wii-ppc` and `3ds-armv6k` packs to it. It never creates a release itself. A platform-only fix is released by setting `VERSION` to
   `<core version>-p<K>` and releasing that tag.
-* `canary.yml` is called by the core's CI so that a core change that breaks a console fails before it merges.
 
 How all of this fits together, and the one-time repository setup: the core's [docs/ci.md](https://github.com/faqro/wiistero/blob/main/docs/ci.md).
 

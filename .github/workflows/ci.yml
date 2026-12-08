@@ -2,6 +2,9 @@ name: ci
 
 # Path-filtered: the Wii job runs only when the Wii module (or something shared) changed, the 3DS job only when the 3DS
 # module (or something shared) changed. `ci-required` is the one status check to require in branch protection.
+#
+# A core bump is not built here: the core-bump workflow builds both consoles on its own branch before it opens the pull request, so
+# the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
 on:
   push:
     branches: [main]
@@ -17,6 +20,7 @@ permissions:
 
 jobs:
   changes:
+    if: ${{ !startsWith(github.head_ref, 'core-bump/') && !startsWith(github.event.head_commit.message, 'Build against core') }}
     runs-on: ubuntu-latest
     outputs:
       wii: ${{ steps.filter.outputs.wii }}
