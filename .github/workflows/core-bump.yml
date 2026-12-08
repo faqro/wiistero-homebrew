@@ -44,15 +44,23 @@ jobs:
         run: |
           newest="${{ steps.core.outputs.newest }}"
           branch="core-bump/$newest"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then echo "$branch already exists"; exit 0; fi
-          git config user.name "wiistero-bot"
-          git config user.email "wiistero-bot@users.noreply.github.com"
-          git checkout -b "$branch"
-          sed -i "s|^tag = .*|tag = \"$newest\"|" core.lock
-          echo "${newest#v}" > VERSION
-          git commit -am "Build against core $newest"
-          git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "Build against core $newest" \
-            --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. CI builds both consoles; after merging, create a release $newest to build and publish the packs."
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "$branch already exists"
+          else
+            git config user.name "wiistero-bot"
+            git config user.email "wiistero-bot@users.noreply.github.com"
+            git checkout -b "$branch"
+            sed -i "s|^tag = .*|tag = \"$newest\"|" core.lock
+            echo "${newest#v}" > VERSION
+            git commit -am "Build against core $newest"
+            git push origin "$branch"
+          fi
+          # The branch may exist because an earlier run pushed it and then could not open the pull request: retry that part.
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then echo "a pull request for $branch is already open"; exit 0; fi
+          if ! gh pr create --base main --head "$branch" --title "Build against core $newest" \
+            --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. CI builds both consoles; after merging, create a release $newest to build and publish the packs."; then
+            echo "::error::Could not open the pull request. Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or add a BUMP_TOKEN secret (a personal access token with contents and pull-requests write). The branch $branch is pushed: you can also open the pull request by hand."
+            exit 1
+          fi
           # Merges itself once the required checks pass (needs "Allow auto-merge" and a branch protection rule on ci-required).
           gh pr merge "$branch" --auto --squash || echo "auto-merge is not enabled for this repository; merge the PR by hand"
