@@ -76,7 +76,7 @@ int main() {
         VPADReadError padError = VPAD_READ_NO_SAMPLES;
         VPADRead(VPAD_CHAN_0, &pad, 1, &padError);
         if (padError == VPAD_READ_SUCCESS) {
-            // The Wii U has no documented hardware RNG: mix controller state and timing into Wiistero's CSPRNG (see docs/wiiu.md).
+            // The Wii U has no documented hardware RNG: mix controller state and timing into Wiistero's CSPRNG (see docs/platforms/wiiu.md in the core repository).
             uint32_t jitter[3] = {static_cast<uint32_t>(OSGetSystemTime()), pad.hold, static_cast<uint32_t>(pad.leftStick.x * 1e6f)};
             addEntropy(reinterpret_cast<const uint8_t*>(jitter), sizeof jitter);
             if (pad.trigger & VPAD_BUTTON_A) chat.send("hello from the Wii U");

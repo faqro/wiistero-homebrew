@@ -8,7 +8,7 @@
 //
 // The PC then drives the same interoperability scenarios the desktop CI runs. Results are shown here (TV and
 // GamePad), streamed to the PC, printed to the debugger/emulator console and appended to
-// sd:/wiistero/hwtest.log. Press HOME to exit. See docs/wiiu.md.
+// sd:/wiistero/hwtest.log. Press HOME to exit. See docs/platforms/wiiu.md in the core repository.
 #include <coreinit/thread.h>
 #include <coreinit/time.h>
 #include <vpad/input.h>
@@ -175,7 +175,7 @@ int main() {
         show("Missing sd:/wiistero/hwtest.ini. Create it with:");
         show("  host=<PC IP address>");
         show("  port=7777");
-        show("See docs/wiiu.md. Press HOME to exit.");
+        show("See the Wiistero docs (Wii U). Press HOME to exit.");
         waitHome();
         WHBLogConsoleFree();
         WHBProcShutdown();

@@ -7,7 +7,7 @@
 //   update-ms=0                # optional
 //
 // The PC then drives the same interoperability scenarios the desktop CI runs. Results are shown here, streamed to
-// the PC and appended to sd:/wiistero/hwtest.log. Press HOME to exit. See docs/hardware-testing.md.
+// the PC and appended to sd:/wiistero/hwtest.log. Press HOME to exit. See docs/platform-development/testing.md in the core repository.
 #include <dirent.h>
 #include <fat.h>
 #include <fcntl.h>
@@ -198,7 +198,7 @@ int main() {
         std::printf("Missing sd:/wiistero/hwtest.ini (errno %d). Create it with:\n  host=<PC IP address>\n  port=7777\n\n", errno);
         listDir("sd:/");
         listDir("sd:/wiistero");
-        std::printf("\nSee docs/hardware-testing.md.\nPress HOME to exit.\n");
+        std::printf("\nSee the Wiistero docs (testing a platform).\nPress HOME to exit.\n");
         waitHome();
         return 1;
     }

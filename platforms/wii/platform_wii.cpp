@@ -1,6 +1,6 @@
 // Nintendo Wii platform layer (devkitPPC + libogc).
 //
-// STATUS: builds with devkitPPC, runs in the Dolphin emulator and passed the real-hardware release gate (see docs/wii.md).
+// STATUS: builds with devkitPPC, runs in the Dolphin emulator and passed the real-hardware release gate (see docs/platforms/wii.md in the core repository).
 #include <gccore.h>
 #include <network.h>
 #include <ogc/es.h>
@@ -155,7 +155,7 @@ void sockClose(intptr_t sock) { net_close(static_cast<s32>(sock)); }
 size_t gatherEntropy(uint8_t* out, size_t len) {
     // The Wii exposes no documented hardware RNG to homebrew. Best effort: CPU-timing jitter, the
     // console's unique ID and the time base. Games SHOULD add entropy from user input timing through
-    // wiistero::crypto::addEntropy() (see docs/wii.md); this source only needs to be non-empty so that
+    // wiistero::crypto::addEntropy() (see docs/platforms/wii.md in the core repository); this source only needs to be non-empty so that
     // mbedTLS can seed its DRBG, which then also mixes in everything added at runtime.
     static uint64_t counter = 0;
     uint64_t h = mixIn(0x57494953ull, gettime());

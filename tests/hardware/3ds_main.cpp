@@ -7,7 +7,7 @@
 //   update-ms=0                       # optional
 //
 // The PC then drives the same interoperability scenarios the desktop CI runs. Results are shown here, streamed to
-// the PC and appended to sdmc:/3ds/wiistero/hwtest.log. Press START to exit. See docs/3ds.md.
+// the PC and appended to sdmc:/3ds/wiistero/hwtest.log. Press START to exit. See docs/platforms/3ds.md in the core repository.
 #include <3ds.h>
 
 #include <malloc.h>
@@ -162,7 +162,7 @@ int main() {
     std::string ini = readFile("sdmc:/3ds/wiistero/hwtest.ini");
     if (ini.empty()) {
         std::printf("Missing sdmc:/3ds/wiistero/hwtest.ini. Create it with:\n  host=<PC IP address>\n  port=7777\n");
-        std::printf("\nSee docs/3ds.md. Press START to exit.\n");
+        std::printf("\nSee the Wiistero docs (3DS). Press START to exit.\n");
         waitStart();
         gfxExit();
         return 1;

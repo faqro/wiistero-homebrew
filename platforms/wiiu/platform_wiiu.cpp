@@ -1,6 +1,6 @@
 // Nintendo Wii U platform layer (devkitPPC + WUT).
 //
-// STATUS: builds with devkitPPC and WUT; see docs/wiiu.md for what has been verified and where.
+// STATUS: builds with devkitPPC and WUT; see docs/platforms/wiiu.md in the core repository for what has been verified and where.
 #include <coreinit/core.h>
 #include <coreinit/systeminfo.h>
 #include <coreinit/thread.h>
@@ -177,7 +177,7 @@ void sockClose(intptr_t sock) { ::close(static_cast<int>(sock)); }
 
 size_t gatherEntropy(uint8_t* out, size_t len) {
     // The Wii U exposes no documented hardware RNG to homebrew. Best effort: CPU-timing jitter, the time bases and
-    // addresses. Games SHOULD add entropy from user input timing through wiistero::addEntropy() (see docs/wiiu.md);
+    // addresses. Games SHOULD add entropy from user input timing through wiistero::addEntropy() (see docs/platforms/wiiu.md in the core repository);
     // this source only needs to be non-empty so that mbedTLS can seed its DRBG, which then also mixes in everything
     // added at runtime.
     static uint64_t counter = 0;

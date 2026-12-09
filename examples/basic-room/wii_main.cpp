@@ -71,7 +71,7 @@ int main() {
 
     while (true) {
         WPAD_ScanPads();
-        // The Wii has no hardware RNG: mix controller state and timing into Wiistero's CSPRNG (see docs/wii.md).
+        // The Wii has no hardware RNG: mix controller state and timing into Wiistero's CSPRNG (see docs/platforms/wii.md in the core repository).
         u32 jitter[2] = {static_cast<u32>(gettime()), WPAD_ButtonsHeld(0)};
         addEntropy(reinterpret_cast<const uint8_t*>(jitter), sizeof jitter);
         u32 pressed = WPAD_ButtonsDown(0);

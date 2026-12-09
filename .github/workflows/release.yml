@@ -3,7 +3,7 @@ name: release
 # Builds the Wii, 3DS and Wii U packs when a GitHub release is published in this repository (and only then). Create the release
 # (Releases > Draft a new release) with a tag that equals v<VERSION>, for example v0.27.0a4: this workflow builds the consoles at that
 # tag, attests the packs and attaches them to the release you created. Nothing is built or published without that explicit step.
-# Games then reference this repository by URL and that tag (docs/using.md).
+# Games then reference this repository by URL and that tag (docs/getting-started/installation.md in the core repository).
 #
 # Platform-only fixes: set VERSION to <core version>-p<K> (for example 0.27.0r5-p1) and release that tag; core.lock keeps pointing at the core tag.
 # Mark a/b/rc versions as pre-releases when you create the release.

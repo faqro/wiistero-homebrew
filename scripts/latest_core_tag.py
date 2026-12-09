@@ -3,7 +3,7 @@
 
     git ls-remote --tags --refs <core url> | python3 scripts/latest_core_tag.py [--stable]
 
-Same grammar and ordering as the core's scripts/wiistero_version.py (docs/versioning.md in the core repository):
+Same grammar and ordering as the core's scripts/wiistero_version.py (docs/reference/versioning.md in the core repository):
 v<trystero-version><stage><N>, stages a < b < rc < r. Tags with a -pK platform patch suffix are platform-repository tags
 and are ignored here: the core has none. --stable ignores the a/b/rc pre-releases.
 """

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-# Release version: <trystero-version><stage><N>[-p<K>] (see docs/versioning.md in the core repository).
+# Release version: <trystero-version><stage><N>[-p<K>] (see docs/reference/versioning.md in the core repository).
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" WIISTERO_HOMEBREW_VERSION_STRING LIMIT_COUNT 1)
 string(STRIP "${WIISTERO_HOMEBREW_VERSION_STRING}" WIISTERO_HOMEBREW_VERSION_STRING)
 if(NOT WIISTERO_HOMEBREW_VERSION_STRING MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(a|b|rc|r)[0-9]+(-p[0-9]+)?$")
@@ -28,7 +28,7 @@ if(NOT WIISTERO_HOMEBREW_PLATFORM)
     else()
         message(FATAL_ERROR "wiistero-homebrew builds for a console. Configure with "
                             "-DCMAKE_TOOLCHAIN_FILE=<wiistero-homebrew>/toolchains/WiiToolchain.cmake, "
-                            "3DSToolchain.cmake or WiiUToolchain.cmake (docs/using.md).")
+                            "3DSToolchain.cmake or WiiUToolchain.cmake (docs/getting-started/installation.md in the core repository).")
     endif()
 endif()
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/platforms/${WIISTERO_HOMEBREW_PLATFORM}/platform.cmake")

@@ -1,6 +1,6 @@
 // Nintendo 3DS platform layer (devkitARM + libctru).
 //
-// STATUS: builds with devkitARM, runs in the Azahar emulator and passed the real-hardware release gate (see docs/3ds.md).
+// STATUS: builds with devkitARM, runs in the Azahar emulator and passed the real-hardware release gate (see docs/platforms/3ds.md in the core repository).
 extern "C" {
 #include <3ds/os.h>
 #include <3ds/result.h>
