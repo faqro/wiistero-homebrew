@@ -7,6 +7,11 @@ if(WIISTERO_HOMEBREW_PLATFORM STREQUAL "wii")
         add_custom_command(TARGET wii_basic POST_BUILD
             COMMAND ${WIISTERO_ELF2DOL} $<TARGET_FILE:wii_basic> ${CMAKE_CURRENT_BINARY_DIR}/boot.dol)
     endif()
+elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "wiiu")
+    # Wii U executable: link against WUT, then elf2rpl / wuhbtool (wiistero_wiiu_package, platforms/wiiu/platform.cmake).
+    add_executable(basic_room_wiiu basic-room/wiiu_main.cpp)
+    target_link_libraries(basic_room_wiiu PRIVATE wiistero wut m)
+    wiistero_wiiu_package(basic_room_wiiu NAME "Wiistero basic room" SHORTNAME "Wiistero room" AUTHOR "Wiistero")
 else()
     # 3DS executables: link against libctru and convert the ELF to a .3dsx with devkitPro's 3dsxtool.
     add_executable(basic_room_3ds basic-room/3ds_main.cpp)

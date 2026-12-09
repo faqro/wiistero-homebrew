@@ -1,0 +1,15 @@
+# Copy this file to sd:/wiistero/hwtest.ini (without ".example") and edit it.
+# Lines starting with # are comments.
+
+# IP address of the PC that runs  node run-hardware.mjs  (it prints this address when it starts).
+# In the Cemu emulator, running on the same PC, use 127.0.0.1.
+host=192.168.1.50
+
+# Control port; must match --port of run-hardware.mjs (default 7777).
+port=7777
+
+# Trust store for wss:// relays (used by the --public scenarios). Mozilla's bundle from https://curl.se/ca/cacert.pem
+ca=fs:/vol/external01/wiistero/cacert.pem
+
+# Optional: milliseconds between Client::update() calls; 0 = once per frame (~60 Hz).
+update-ms=0

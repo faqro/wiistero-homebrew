@@ -2,9 +2,9 @@ name: core-bump
 
 # Follows the Wiistero core. When a new core release exists, this workflow
 #   1. pushes a branch that updates core.lock and VERSION to it,
-#   2. builds the Wii and 3DS modules on that branch (the only place the console builds run for a core change: the core's own CI
+#   2. builds the Wii, 3DS and Wii U modules on that branch (the only place the console builds run for a core change: the core's own CI
 #      builds no console), and
-#   3. only if both builds pass, opens a pull request and merges it.
+#   3. only if all builds pass, opens a pull request and merges it.
 # Publishing packs is a separate, explicit step: create a release for the new tag (release.yml).
 #
 # Triggers: the core's release workflow sends a `core-release` dispatch (needs a token there), and a schedule polls in case
@@ -85,9 +85,18 @@ jobs:
       homebrew_repository: ${{ github.repository }}
       homebrew_ref: ${{ needs.prepare.outputs.branch }}
 
+  wiiu:
+    needs: prepare
+    if: needs.prepare.outputs.bump == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: wiiu
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ needs.prepare.outputs.branch }}
+
   pull-request:
-    # Runs only when both console builds passed.
-    needs: [prepare, wii, threeds]
+    # Runs only when all console builds passed.
+    needs: [prepare, wii, threeds, wiiu]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -99,7 +108,7 @@ jobs:
           branch="${{ needs.prepare.outputs.branch }}"
           if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
             if ! gh pr create --base main --head "$branch" --title "Build against core $newest" \
-              --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. The Wii and 3DS builds passed on this branch (core-bump workflow). After merging, create a release $newest to build and publish the packs."; then
+              --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. The Wii, 3DS and Wii U builds passed on this branch (core-bump workflow). After merging, create a release $newest to build and publish the packs."; then
               echo "::error::Could not open the pull request. Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or add a BUMP_TOKEN secret (a personal access token with contents and pull-requests write). The branch $branch is pushed and its builds passed: you can also open the pull request by hand."
               exit 1
             fi

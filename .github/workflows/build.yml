@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       platform:
-        description: 'wii or 3ds'
+        description: 'wii, 3ds or wiiu'
         type: string
         required: true
       homebrew_repository:
@@ -30,9 +30,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Pinned by digest to the devkitPro releases the ports were developed and verified against (devkitPPC 16.2.0,
-    # devkitARM 16.1.0); bump them deliberately.
-    container: ${{ inputs.platform == 'wii' && 'devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868' || 'devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5' }}
+    # Pinned by digest to the devkitPro releases the ports were developed and verified against (devkitPPC 16.2.0 for the
+    # Wii and the Wii U, devkitARM 16.1.0); bump them deliberately.
+    container: ${{ inputs.platform == '3ds' && 'devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5' || 'devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,10 +44,21 @@ jobs:
           repository: ${{ inputs.core_repository }}
           ref: ${{ inputs.core_ref }}
           path: core
+      - name: Make sure WUT is installed
+        if: inputs.platform == 'wiiu'
+        run: |
+          # The devkitppc image ships the Wii U libraries; install them (and the rpx/wuhb tools) if a pinned image lacks them.
+          if [ ! -f "$DEVKITPRO/wut/share/wut.specs" ] || [ ! -x "$DEVKITPRO/tools/bin/elf2rpl" ]; then
+            dkp-pacman -Sy --noconfirm --needed wut wut-tools
+          fi
+          ls "$DEVKITPRO/wut/share/wut.specs" "$DEVKITPRO/tools/bin/elf2rpl" "$DEVKITPRO/tools/bin/wuhbtool"
       - name: Configure
         run: |
-          toolchain=toolchains/WiiToolchain.cmake
-          if [ "${{ inputs.platform }}" = "3ds" ]; then toolchain=toolchains/3DSToolchain.cmake; fi
+          case "${{ inputs.platform }}" in
+            3ds) toolchain=toolchains/3DSToolchain.cmake ;;
+            wiiu) toolchain=toolchains/WiiUToolchain.cmake ;;
+            *) toolchain=toolchains/WiiToolchain.cmake ;;
+          esac
           core=""
           if [ -n "${{ inputs.core_ref }}" ]; then core="-DWIISTERO_CORE_DIR=$GITHUB_WORKSPACE/core"; fi
           cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=$toolchain -DCMAKE_BUILD_TYPE=Release $core
@@ -62,8 +73,11 @@ jobs:
           echo "WIISTERO_STAGE=$stage" >> "$GITHUB_ENV"
       - name: A game builds against the pack without compiling Wiistero
         run: |
-          toolchain=$GITHUB_WORKSPACE/toolchains/WiiToolchain.cmake
-          if [ "${{ inputs.platform }}" = "3ds" ]; then toolchain=$GITHUB_WORKSPACE/toolchains/3DSToolchain.cmake; fi
+          case "${{ inputs.platform }}" in
+            3ds) toolchain=$GITHUB_WORKSPACE/toolchains/3DSToolchain.cmake ;;
+            wiiu) toolchain=$GITHUB_WORKSPACE/toolchains/WiiUToolchain.cmake ;;
+            *) toolchain=$GITHUB_WORKSPACE/toolchains/WiiToolchain.cmake ;;
+          esac
           core_dir="$(sed -n 's/^WIISTERO_CORE_SOURCE_DIR:INTERNAL=//p' build/CMakeCache.txt)"
           cmake -S $core_dir/tests/consumer-pack -B build-consumer -DCMAKE_TOOLCHAIN_FILE=$toolchain \
                 -DCMAKE_PREFIX_PATH=$WIISTERO_STAGE
@@ -75,10 +89,23 @@ jobs:
           cp -r tests/hardware/sd-template/. sd/
           cp build/tests/hardware/boot.dol sd/apps/wiistero-hwtest/boot.dol
           curl -fsSL -o sd/wiistero/cacert.pem https://curl.se/ca/cacert.pem
+      - name: Package the Wii U SD card layout for the hardware tests
+        if: inputs.platform == 'wiiu'
+        run: |
+          mkdir -p sd/wiiu/apps/wiistero-hwtest sd/wiiu/apps/wiistero-room sd/wiistero
+          cp -r tests/hardware/sd-template-wiiu/. sd/
+          cp build/tests/hardware/wiistero_hwtest_wiiu.rpx build/tests/hardware/wiistero_hwtest_wiiu.wuhb sd/wiiu/apps/wiistero-hwtest/
+          cp build/examples/basic_room_wiiu.rpx build/examples/basic_room_wiiu.wuhb sd/wiiu/apps/wiistero-room/
+          curl -fsSL -o sd/wiistero/cacert.pem https://curl.se/ca/cacert.pem
       - uses: actions/upload-artifact@v4
         if: inputs.platform == 'wii'
         with:
           name: wiistero-hwtest-wii
+          path: sd
+      - uses: actions/upload-artifact@v4
+        if: inputs.platform == 'wiiu'
+        with:
+          name: wiistero-hwtest-wiiu
           path: sd
       - uses: actions/upload-artifact@v4
         if: inputs.platform == '3ds'

@@ -59,8 +59,12 @@ extern int __real_poll(struct pollfd* fds, nfds_t nfds, int timeout);
  * wake-up). libctru's poll() fails the whole call (EBADF, or ENODEV for a recycled descriptor) instead, which makes
  * libjuice's poll thread give up for good, and the next ICE agent then never gets polled. Restore the POSIX
  * behaviour: find the invalid descriptors, report them as POLLNVAL and poll the rest without waiting. A descriptor
- * counts as invalid only if fcntl() agrees, so everything else keeps the real semantics. */
-static int poll_invalid_fd_error(int err) { return err == EBADF || err == ENODEV || err == ENOTSOCK; }
+ * counts as invalid only if fcntl() agrees, so everything else keeps the real semantics. WUT's socket layer reports a
+ * select() failure it cannot map as errno 10000 + code (the Cemu emulator does that when every descriptor of the
+ * call is closed): such an error is checked the same way. */
+static int poll_invalid_fd_error(int err) {
+    return err == EBADF || err == ENODEV || err == ENOTSOCK || err >= 10000;
+}
 
 static int poll_real(struct pollfd* fds, nfds_t nfds, int timeout) {
     int rc = __real_poll(fds, nfds, timeout);

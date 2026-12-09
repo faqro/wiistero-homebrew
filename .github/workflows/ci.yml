@@ -1,7 +1,7 @@
 name: ci
 
 # Path-filtered: the Wii job runs only when the Wii module (or something shared) changed, the 3DS job only when the 3DS
-# module (or something shared) changed. `ci-required` is the one status check to require in branch protection.
+# module (or something shared) changed, the Wii U job likewise. `ci-required` is the one status check to require in branch protection.
 #
 # A core bump is not built here: the core-bump workflow builds both consoles on its own branch before it opens the pull request, so
 # the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
@@ -25,6 +25,7 @@ jobs:
     outputs:
       wii: ${{ steps.filter.outputs.wii }}
       threeds: ${{ steps.filter.outputs.threeds }}
+      wiiu: ${{ steps.filter.outputs.wiiu }}
       common: ${{ steps.filter.outputs.common }}
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +45,12 @@ jobs:
               - 'toolchains/3DSToolchain.cmake'
               - 'examples/basic-room/3ds_main.cpp'
               - 'tests/hardware/3ds_main.cpp'
+            wiiu:
+              - 'platforms/wiiu/**'
+              - 'toolchains/WiiUToolchain.cmake'
+              - 'examples/basic-room/wiiu_main.cpp'
+              - 'tests/hardware/wiiu_main.cpp'
+              - 'tests/hardware/sd-template-wiiu/**'
             common:
               - 'platforms/common/**'
               - 'cmake/**'
@@ -73,9 +80,18 @@ jobs:
       homebrew_repository: ${{ github.repository }}
       homebrew_ref: ${{ github.sha }}
 
+  wiiu:
+    needs: changes
+    if: needs.changes.outputs.wiiu == 'true' || needs.changes.outputs.common == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: wiiu
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ github.sha }}
+
   ci-required:
     if: always()
-    needs: [changes, wii, threeds]
+    needs: [changes, wii, threeds, wiiu]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed

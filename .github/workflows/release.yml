@@ -1,7 +1,7 @@
 name: release
 
-# Builds the Wii and 3DS packs when a GitHub release is published in this repository (and only then). Create the release
-# (Releases > Draft a new release) with a tag that equals v<VERSION>, for example v0.27.0a4: this workflow builds both consoles at that
+# Builds the Wii, 3DS and Wii U packs when a GitHub release is published in this repository (and only then). Create the release
+# (Releases > Draft a new release) with a tag that equals v<VERSION>, for example v0.27.0a4: this workflow builds the consoles at that
 # tag, attests the packs and attaches them to the release you created. Nothing is built or published without that explicit step.
 # Games then reference this repository by URL and that tag (docs/using.md).
 #
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [wii, 3ds]
+        platform: [wii, 3ds, wiiu]
     uses: ./.github/workflows/build.yml
     with:
       platform: ${{ matrix.platform }}
@@ -90,6 +90,8 @@ jobs:
             --toolchain "devkitPPC 16.2.0 (devkitpro/devkitppc)" $common
           python3 core/scripts/make_pack.py --stage stages/stage-3ds --target 3ds-armv6k --module platforms/3ds \
             --toolchain "devkitARM 16.1.0 (devkitpro/devkitarm)" $common
+          python3 core/scripts/make_pack.py --stage stages/stage-wiiu --target wiiu-ppc --module platforms/wiiu \
+            --toolchain "devkitPPC 16.2.0 + WUT (devkitpro/devkitppc)" $common
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/wiistero-*

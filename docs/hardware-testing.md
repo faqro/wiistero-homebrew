@@ -1,10 +1,11 @@
-# Hardware testing (Wii ↔ Trystero 0.27.0)
+# Hardware testing (Wii, 3DS and Wii U ↔ Trystero 0.27.0)
 
-This is the release gate from [wii.md](wii.md): the same interoperability scenarios that run in CI on the desktop, but
+This is the release gate from [wii.md](wii.md) (the Wii; the same procedure applies to the 3DS and the Wii U, see the notes at the end): the same interoperability scenarios that run in CI on the desktop, but
 with the Wiistero peer running **on a Wii** and unmodified Trystero 0.27.0 running on your PC (and, optionally, in a
 browser). You only need a Wii with the Homebrew Channel, an SD card, and a PC on the same network.
 
 The release gate has been passed on a real Wii and a real 3DS (release `v0.27.0a5`, verified by the maintainer); repeat it before each release.
+The Wii U has been run only in the Cemu emulator so far (see [wiiu.md](wiiu.md)); its release gate on a real console is still open.
 The test program was also run end to end on the PowerPC build inside the Dolphin emulator (see
 [Evidence](#evidence-from-the-emulator)); the console run adds what an emulator cannot: the real Wi-Fi/IOS stack, real
 timing, memory and CPU limits, and the real clock.
@@ -148,6 +149,12 @@ The identical code runs in other places, which is what CI and development use:
   the app from the Homebrew Launcher, or in the **Azahar** emulator (`azahar.exe wiistero_hwtest_3ds.3dsx` with
   `host=127.0.0.1`; its `sdmc:` is the `sdmc/` folder of Azahar's user directory). Press START to exit. The 3DS agent
   announces itself as `3ds`; see [3ds.md](3ds.md).
+* **Nintendo Wii U** (`tests/hardware/wiiu_main.cpp`, built by the `toolchains/WiiUToolchain.cmake` configuration, result
+  `build-wiiu/tests/hardware/wiistero_hwtest_wiiu.rpx` and `.wuhb`): on a console copy the `.wuhb` to `sd:/wiiu/apps/wiistero-hwtest/`
+  (Aroma; the `wiistero-hwtest-wiiu` CI artifact has the whole SD layout, `tests/hardware/sd-template-wiiu/`), put `host=` / `port=` in
+  `sd:/wiistero/hwtest.ini` (and `cacert.pem` next to it for `--public`), run the orchestrator as above and start the app. In the **Cemu**
+  emulator run `Cemu.exe -g wiistero_hwtest_wiiu.rpx` with `host=127.0.0.1`; its SD card is the `sdcard` folder of Cemu's user data
+  directory. HOME exits. The Wii U agent announces itself as `wiiu`; see [wiiu.md](wiiu.md).
 
 ## Evidence from the emulator
 

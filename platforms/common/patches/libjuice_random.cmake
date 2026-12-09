@@ -13,7 +13,7 @@ set(juice_random "${DC_DIR}/deps/libjuice/src/random.c")
 file(READ "${juice_random}" content)
 if(NOT content MATCHES "wiistero_console_random_buf")
     string(REPLACE "#else\nstatic int random_bytes(void *buf, size_t size) {"
-        "#elif defined(GEKKO) || defined(__3DS__)\n\nextern void wiistero_console_random_buf(void *buf, size_t size);\nstatic int random_bytes(void *buf, size_t size) {\n\twiistero_console_random_buf(buf, size);\n\treturn 0;\n}\n\n#else\nstatic int random_bytes(void *buf, size_t size) {"
+        "#elif defined(GEKKO) || defined(__3DS__) || defined(__WIIU__)\n\nextern void wiistero_console_random_buf(void *buf, size_t size);\nstatic int random_bytes(void *buf, size_t size) {\n\twiistero_console_random_buf(buf, size);\n\treturn 0;\n}\n\n#else\nstatic int random_bytes(void *buf, size_t size) {"
         patched "${content}")
     if(patched STREQUAL content)
         message(FATAL_ERROR "libdatachannel/libjuice changed: random.c patch no longer applies")

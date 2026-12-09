@@ -7,7 +7,7 @@ if(NOT WIISTERO_HOMEBREW_VERSION_STRING MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(a|b
     message(FATAL_ERROR "VERSION: '${WIISTERO_HOMEBREW_VERSION_STRING}' is not <trystero-version><stage><N>[-p<K>]")
 endif()
 project(wiistero_homebrew VERSION ${CMAKE_MATCH_1} LANGUAGES C CXX
-        DESCRIPTION "Wiistero platform modules for devkitPro homebrew consoles (Nintendo Wii and 3DS)")
+        DESCRIPTION "Wiistero platform modules for devkitPro homebrew consoles (Nintendo Wii, 3DS and Wii U)")
 
 set(WIISTERO_HOMEBREW_IS_TOP_LEVEL OFF)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -15,21 +15,24 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 # Which console: from the toolchain file (toolchains/WiiToolchain.cmake sets WII, toolchains/3DSToolchain.cmake and
-# devkitPro's own 3DS.cmake set NINTENDO_3DS), or forced with -DWIISTERO_HOMEBREW_PLATFORM=wii|3ds.
-set(WIISTERO_HOMEBREW_PLATFORM "" CACHE STRING "Platform module to build: wii or 3ds (default: from the toolchain)")
+# devkitPro's own 3DS.cmake set NINTENDO_3DS, toolchains/WiiUToolchain.cmake and devkitPro's WiiU.cmake set WIIU),
+# or forced with -DWIISTERO_HOMEBREW_PLATFORM=wii|3ds|wiiu.
+set(WIISTERO_HOMEBREW_PLATFORM "" CACHE STRING "Platform module to build: wii, 3ds or wiiu (default: from the toolchain)")
 if(NOT WIISTERO_HOMEBREW_PLATFORM)
-    if(WII OR NINTENDO_WII)
+    if(WIIU OR NINTENDO_WIIU)
+        set(WIISTERO_HOMEBREW_PLATFORM "wiiu")
+    elseif(WII OR NINTENDO_WII)
         set(WIISTERO_HOMEBREW_PLATFORM "wii")
     elseif(NINTENDO_3DS)
         set(WIISTERO_HOMEBREW_PLATFORM "3ds")
     else()
         message(FATAL_ERROR "wiistero-homebrew builds for a console. Configure with "
-                            "-DCMAKE_TOOLCHAIN_FILE=<wiistero-homebrew>/toolchains/WiiToolchain.cmake or "
-                            "<wiistero-homebrew>/toolchains/3DSToolchain.cmake (docs/using.md).")
+                            "-DCMAKE_TOOLCHAIN_FILE=<wiistero-homebrew>/toolchains/WiiToolchain.cmake, "
+                            "3DSToolchain.cmake or WiiUToolchain.cmake (docs/using.md).")
     endif()
 endif()
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/platforms/${WIISTERO_HOMEBREW_PLATFORM}/platform.cmake")
-    message(FATAL_ERROR "Unknown platform '${WIISTERO_HOMEBREW_PLATFORM}': expected wii or 3ds")
+    message(FATAL_ERROR "Unknown platform '${WIISTERO_HOMEBREW_PLATFORM}': expected wii, 3ds or wiiu")
 endif()
 
 # The core builds with one of our modules. WIISTERO_PLATFORM stays the name the core reports ("wii", "3ds").
