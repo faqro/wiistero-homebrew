@@ -5,10 +5,24 @@ name: ci
 #
 # A core bump is not built here: the core-bump workflow builds both consoles on its own branch before it opens the pull request, so
 # the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
+# Changes that only touch documentation (docs/, Markdown files, LICENSE, git settings) do not start this workflow at all (paths-ignore).
+# Anything else starts it, and the path filters below then pick the jobs.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitattributes'
   workflow_dispatch:
 
 concurrency:
