@@ -1,7 +1,7 @@
 name: ci
 
 # Path-filtered: the Wii job runs only when the Wii module (or something shared) changed, the 3DS job only when the 3DS
-# module (or something shared) changed, the Wii U job likewise. `ci-required` is the one status check to require in branch protection.
+# module (or something shared) changed, the Wii U and Vita jobs likewise. `ci-required` is the one status check to require in branch protection.
 #
 # A core bump is not built here: the core-bump workflow builds both consoles on its own branch before it opens the pull request, so
 # the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
@@ -40,6 +40,7 @@ jobs:
       wii: ${{ steps.filter.outputs.wii }}
       threeds: ${{ steps.filter.outputs.threeds }}
       wiiu: ${{ steps.filter.outputs.wiiu }}
+      vita: ${{ steps.filter.outputs.vita }}
       common: ${{ steps.filter.outputs.common }}
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +66,11 @@ jobs:
               - 'examples/basic-room/wiiu_main.cpp'
               - 'tests/hardware/wiiu_main.cpp'
               - 'tests/hardware/sd-template-wiiu/**'
+            vita:
+              - 'platforms/vita/**'
+              - 'toolchains/VitaToolchain.cmake'
+              - 'examples/basic-room/vita_main.cpp'
+              - 'tests/hardware/vita_main.cpp'
             common:
               - 'platforms/common/**'
               - 'cmake/**'
@@ -103,9 +109,18 @@ jobs:
       homebrew_repository: ${{ github.repository }}
       homebrew_ref: ${{ github.sha }}
 
+  vita:
+    needs: changes
+    if: needs.changes.outputs.vita == 'true' || needs.changes.outputs.common == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      platform: vita
+      homebrew_repository: ${{ github.repository }}
+      homebrew_ref: ${{ github.sha }}
+
   ci-required:
     if: always()
-    needs: [changes, wii, threeds, wiiu]
+    needs: [changes, wii, threeds, wiiu, vita]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed

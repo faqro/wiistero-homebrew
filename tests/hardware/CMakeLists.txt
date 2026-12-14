@@ -19,6 +19,12 @@ elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "wiiu")
     add_executable(wiistero_hwtest_wiiu wiiu_main.cpp)
     target_link_libraries(wiistero_hwtest_wiiu PRIVATE wiistero wut m)
     wiistero_wiiu_package(wiistero_hwtest_wiiu NAME "Wiistero hardware test" SHORTNAME "Wiistero test" AUTHOR "Wiistero")
+elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "vita")
+    # Vita app: converted to a SELF and a VPK (wiistero_vita_package, platforms/vita/platform.cmake).
+    wiistero_vita_add_debug_screen()
+    add_executable(wiistero_hwtest_vita vita_main.cpp)
+    target_link_libraries(wiistero_hwtest_vita PRIVATE wiistero wiistero_vita_debugscreen)
+    wiistero_vita_package(wiistero_hwtest_vita TITLE_ID WSTR00002 NAME "Wiistero hardware test")
 else()
     # 3DS app: converted to a .3dsx with devkitPro's 3dsxtool.
     add_executable(wiistero_hwtest_3ds 3ds_main.cpp)

@@ -12,6 +12,12 @@ elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "wiiu")
     add_executable(basic_room_wiiu basic-room/wiiu_main.cpp)
     target_link_libraries(basic_room_wiiu PRIVATE wiistero wut m)
     wiistero_wiiu_package(basic_room_wiiu NAME "Wiistero basic room" SHORTNAME "Wiistero room" AUTHOR "Wiistero")
+elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "vita")
+    # Vita executable: link against the VitaSDK stubs (via wiistero), then make a SELF and a VPK (wiistero_vita_package, platforms/vita/platform.cmake).
+    wiistero_vita_add_debug_screen()
+    add_executable(basic_room_vita basic-room/vita_main.cpp)
+    target_link_libraries(basic_room_vita PRIVATE wiistero wiistero_vita_debugscreen)
+    wiistero_vita_package(basic_room_vita TITLE_ID WSTR00001 NAME "Wiistero basic room")
 else()
     # 3DS executables: link against libctru and convert the ELF to a .3dsx with devkitPro's 3dsxtool.
     add_executable(basic_room_3ds basic-room/3ds_main.cpp)
