@@ -25,6 +25,8 @@ elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "vita")
     add_executable(wiistero_hwtest_vita vita_main.cpp)
     target_link_libraries(wiistero_hwtest_vita PRIVATE wiistero wiistero_vita_debugscreen)
     wiistero_vita_package(wiistero_hwtest_vita TITLE_ID WSTR00002 NAME "Wiistero hardware test")
+elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "nds")
+    message(STATUS "No hardware test app for the Nintendo DS yet")
 else()
     # 3DS app: converted to a .3dsx with devkitPro's 3dsxtool.
     add_executable(wiistero_hwtest_3ds 3ds_main.cpp)

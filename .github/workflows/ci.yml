@@ -6,6 +6,8 @@ name: ci
 # A core bump is not built here: the core-bump workflow builds both consoles on its own branch before it opens the pull request, so
 # the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
 # Changes that only touch documentation (docs/, Markdown files, LICENSE, git settings) do not start this workflow at all (paths-ignore).
+# The experimental Nintendo DS port (platforms/nds, toolchains/NDSToolchain.cmake, examples/arena) is never built by CI, so changes that only
+# touch it do not start this workflow either (paths-ignore).
 # Anything else starts it, and the path filters below then pick the jobs.
 on:
   push:
@@ -16,6 +18,9 @@ on:
       - 'LICENSE'
       - '.gitignore'
       - '.gitattributes'
+      - 'platforms/nds/**'
+      - 'toolchains/NDSToolchain.cmake'
+      - 'examples/arena/**'
   pull_request:
     paths-ignore:
       - 'docs/**'
@@ -23,6 +28,9 @@ on:
       - 'LICENSE'
       - '.gitignore'
       - '.gitattributes'
+      - 'platforms/nds/**'
+      - 'toolchains/NDSToolchain.cmake'
+      - 'examples/arena/**'
   workflow_dispatch:
 
 concurrency:

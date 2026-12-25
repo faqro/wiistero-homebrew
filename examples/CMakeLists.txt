@@ -18,6 +18,14 @@ elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "vita")
     add_executable(basic_room_vita basic-room/vita_main.cpp)
     target_link_libraries(basic_room_vita PRIVATE wiistero wiistero_vita_debugscreen)
     wiistero_vita_package(basic_room_vita TITLE_ID WSTR00001 NAME "Wiistero basic room")
+elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "nds")
+    # Experimental DS: the Wiistero smoke test (signaling only) and the demo game (a .nds ROM each; also builds on
+    # Windows, see arena/CMakeLists.txt).
+    add_executable(basic_room_nds basic-room/nds_main.cpp)
+    target_link_libraries(basic_room_nds PRIVATE wiistero fat)
+    nds_create_rom(basic_room_nds NAME "Wiistero DS" SUBTITLE1 "Experimental Wiistero client"
+                   SUBTITLE2 "github.com/faqro/wiistero")
+    add_subdirectory(arena)
 else()
     # 3DS executables: link against libctru and convert the ELF to a .3dsx with devkitPro's 3dsxtool.
     add_executable(basic_room_3ds basic-room/3ds_main.cpp)
