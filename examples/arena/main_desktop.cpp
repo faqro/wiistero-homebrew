@@ -203,7 +203,15 @@ int main(int argc, char** argv) {
 
     std::random_device rd;
     uint32_t id = rd() | 1;
-    Session session(id, static_cast<uint8_t>(id >> 7), makeConfig());
+    wiistero::WiisteroConfig config = makeConfig();
+    const std::string turnUrl = configuredTurnUrl();
+    if (!turnUrl.empty()) {
+        std::string turnStatus;
+        std::printf("Fetching TURN credentials...\n");
+        config.ice.additionalServers = fetchTurnServers(config.tls, turnUrl, turnStatus);
+        std::printf("%s\n", turnStatus.c_str());
+    }
+    Session session(id, static_cast<uint8_t>(id >> 7), std::move(config));
     std::string error;
     std::printf("Joining room \"%s\" through the Nostr relays...\n", options.room.c_str());
     if (!session.open(options.room, error)) {

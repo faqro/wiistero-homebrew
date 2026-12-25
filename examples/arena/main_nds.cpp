@@ -187,6 +187,7 @@ struct Usage {
 };
 
 int gPingStatus = 0; // 0 = not tried
+std::string gTurnStatus = "TURN: off";
 
 void drawStats(const Session& session, const Usage& usage, const char* ipText, const char* status) {
     const struct mallinfo mi = mallinfo();
@@ -214,6 +215,7 @@ void drawStats(const Session& session, const Usage& usage, const char* ipText, c
     if (gPingStatus > 0) printRow(row++, "gstatic.com HTTP %d", gPingStatus);
     else if (gPingStatus < 0) printRow(row++, "gstatic.com failed (%d)", gPingStatus);
     else printRow(row++, "gstatic.com: not tried");
+    printRow(row++, "%s", gTurnStatus.c_str());
     printRow(row++, "connected %u  tx %lu rx %lu", static_cast<unsigned>(session.connectedPeers()),
              static_cast<unsigned long>(session.packetsSent), static_cast<unsigned long>(session.packetsReceived));
     printRow(row++, "Players: %u (you + %u)", static_cast<unsigned>(session.world().peers().size() + 1),
@@ -281,6 +283,14 @@ int main() {
 
     const u32 seed = static_cast<u32>(std::time(nullptr)) ^ static_cast<u32>(tickGetCount() * 2654435761ull);
     wiistero::addEntropy(reinterpret_cast<const uint8_t*>(&seed), sizeof seed);
+    if (wifiOk) {
+        const std::string turnUrl = configuredTurnUrl();
+        if (!turnUrl.empty()) {
+            iprintf(" Fetching TURN credentials...\n");
+            config.ice.additionalServers = fetchTurnServers(config.tls, turnUrl, gTurnStatus);
+            nocashMessage(gTurnStatus.c_str());
+        }
+    }
     const bool verified = config.tls.verifyPeer;
     Session session(seed | 1, static_cast<uint8_t>((seed >> 5) % 8), std::move(config));
     std::string error;

@@ -4,6 +4,8 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "arena_game.hpp"
@@ -152,6 +155,115 @@ private:
     uint32_t nowMs_ = 0;
     uint32_t lastSendMs_ = 0;
 };
+
+// Returns the optional TURN credentials endpoint URL from the environment or build-time define (empty = disabled).
+inline std::string configuredTurnUrl() {
+    if (const char* env = std::getenv("WIISTERO_ARENA_TURN_URL"); env && *env) return env;
+    if (const char* env = std::getenv("ARENA_TURN_URL"); env && *env) return env;
+#ifdef ARENA_TURN_URL
+    return ARENA_TURN_URL;
+#else
+    return {};
+#endif
+}
+
+inline bool isUdpTurnUrl(const std::string& url) {
+    std::string l = url;
+    std::transform(l.begin(), l.end(), l.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (l.rfind("turn:", 0) != 0) return false; // libjuice supports TurnUdp only (no turns:/TCP)
+    size_t t = l.find("transport=");
+    return t == std::string::npos || l.compare(t + 10, 3, "udp") == 0;
+}
+
+// Parses WebRTC {"iceServers":[...]} JSON and keeps UDP turn: entries compatible with libjuice.
+inline std::vector<wiistero::IceServer> parseTurnServers(const std::string& jsonText) {
+    std::vector<wiistero::IceServer> out;
+    wiistero::Json root;
+    if (!wiistero::Json::parse(jsonText, root) || !root.isObject()) return out;
+    const wiistero::Json& list = root.get("iceServers");
+    if (!list.isArray()) return out;
+    for (const wiistero::Json& entry : list.items()) {
+        if (!entry.isObject()) continue;
+        wiistero::IceServer srv;
+        srv.username = entry.get("username").asString();
+        srv.credential = entry.get("credential").asString();
+        const wiistero::Json& urls = entry.get("urls");
+        if (urls.isString()) {
+            std::string u = urls.asString();
+            if (isUdpTurnUrl(u)) srv.urls.push_back(std::move(u));
+        } else if (urls.isArray()) {
+            for (const wiistero::Json& item : urls.items()) {
+                if (!item.isString()) continue;
+                std::string u = item.asString();
+                if (isUdpTurnUrl(u)) srv.urls.push_back(std::move(u));
+            }
+        }
+        if (!srv.urls.empty()) out.push_back(std::move(srv));
+    }
+    return out;
+}
+
+// Fetches optional TURN credentials via Wiistero's minimal HTTP API before joining the room.
+// Falls back to an empty list on any error or when `turnUrl` is empty.
+inline std::vector<wiistero::IceServer> fetchTurnServers(const wiistero::TlsConfig& tls, const std::string& turnUrl,
+                                                         std::string& status) {
+    if (turnUrl.empty()) {
+        status = "TURN: off";
+        return {};
+    }
+    wiistero::WiisteroConfig tmp;
+    tmp.appId = "wiistero-arena-turn";
+    tmp.persistentIdentity = false;
+    tmp.useWorkerThread = false; // avoids an extra 96 KiB worker stack while we pump update() below
+    tmp.tls = tls;
+    wiistero::Client client(tmp);
+    if (!client.initialize()) {
+        status = "TURN: init failed";
+        return {};
+    }
+    wiistero::HttpRequest req;
+    req.url = turnUrl;
+    req.maxBodyBytes = 16384;
+#ifdef WIISTERO_PLATFORM_NDS
+    req.timeoutMs = 30000;
+#else
+    req.timeoutMs = 15000;
+#endif
+    std::atomic<bool> done{false};
+    wiistero::HttpResponse resp;
+    wiistero::httpRequest(client, req, [&](const wiistero::HttpResponse& r) {
+        resp = r;
+        done = true;
+    });
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(req.timeoutMs + 2000);
+    while (!done.load() && std::chrono::steady_clock::now() < deadline) {
+        client.update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    client.update();
+    client.shutdown();
+    if (!done.load()) {
+        status = "TURN: timeout";
+        return {};
+    }
+    if (!resp.ok) {
+        status = "TURN: " + (resp.error.empty() ? "err" : resp.error);
+        return {};
+    }
+    if (resp.status != 200) {
+        status = "TURN: HTTP " + std::to_string(resp.status);
+        return {};
+    }
+    auto servers = parseTurnServers(resp.body);
+    size_t urlCount = 0;
+    for (const auto& s : servers) urlCount += s.urls.size();
+    if (urlCount == 0) {
+        status = "TURN: none in JSON";
+        return {};
+    }
+    status = "TURN: ok (" + std::to_string(urlCount) + ")";
+    return servers;
+}
 
 // The configuration both front ends use: peers only meet inside the same app ID and room.
 inline wiistero::WiisteroConfig makeConfig() {
