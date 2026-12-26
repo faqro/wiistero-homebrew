@@ -27,7 +27,7 @@ set(WIISTERO_ARENA_TURN_URL "$ENV{WIISTERO_ARENA_TURN_URL}" CACHE STRING
 
 if(NINTENDO_DS)
     add_executable(wiistero_arena main_nds.cpp)
-    target_link_libraries(wiistero_arena PRIVATE wiistero fat dswifi9)
+    target_link_libraries(wiistero_arena PRIVATE wiistero dswifi9)
     target_compile_options(wiistero_arena PRIVATE -Wall -Wextra -O2)
     if(WIISTERO_ARENA_TURN_URL)
         target_compile_definitions(wiistero_arena PRIVATE "ARENA_TURN_URL=\"${WIISTERO_ARENA_TURN_URL}\"")
@@ -36,7 +36,7 @@ if(NINTENDO_DS)
                    SUBTITLE2 "github.com/faqro/wiistero")
     # The same game for testing in melonDS: connects straight to melonDS' emulated access point (melonAP).
     add_executable(wiistero_arena_emu main_nds.cpp)
-    target_link_libraries(wiistero_arena_emu PRIVATE wiistero fat dswifi9)
+    target_link_libraries(wiistero_arena_emu PRIVATE wiistero dswifi9)
     target_compile_options(wiistero_arena_emu PRIVATE -Wall -Wextra -O2)
     target_compile_definitions(wiistero_arena_emu PRIVATE WIISTERO_EMULATOR_AP=1)
     if(WIISTERO_ARENA_TURN_URL)

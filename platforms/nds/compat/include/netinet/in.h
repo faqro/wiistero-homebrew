@@ -1,6 +1,5 @@
-/* NDS compat: dswifi's <netinet/in.h> has no IPv6 (the console's network stack is IPv4 only), but libjuice,
- * usrsctp and libdatachannel still mention the IPv6 types and constants. This wrapper adds them on top of dswifi's
- * header; IPv6 sockets are never created. Found before dswifi's include directory (see cmake/NDSToolchain.cmake). */
+/* NDS compat (BlocksDS): augment dswifi9's <netinet/in.h> with IPv6 helper macros/constants used by libjuice, usrsctp
+ * and libdatachannel. in6addr_any is provided by dswifi9; in6addr_loopback is defined in ../nds_posix.c. */
 #ifndef WIISTERO_NDS_COMPAT_NETINET_IN_H
 #define WIISTERO_NDS_COMPAT_NETINET_IN_H
 
@@ -13,56 +12,59 @@
 extern "C" {
 #endif
 
-#define IPPROTO_ICMP 1
-#define IPPROTO_IPV6 41
-#define IPPROTO_ICMPV6 58
-#define IPPROTO_RAW 255
-
-#define INET6_ADDRSTRLEN 46
-
+#ifndef IPV6_UNICAST_HOPS
 #define IPV6_UNICAST_HOPS 4
+#endif
+#ifndef IPV6_MULTICAST_IF
 #define IPV6_MULTICAST_IF 9
+#endif
+#ifndef IPV6_MULTICAST_HOPS
 #define IPV6_MULTICAST_HOPS 10
+#endif
+#ifndef IPV6_MULTICAST_LOOP
 #define IPV6_MULTICAST_LOOP 11
+#endif
+#ifndef IPV6_JOIN_GROUP
 #define IPV6_JOIN_GROUP 12
+#endif
+#ifndef IPV6_LEAVE_GROUP
 #define IPV6_LEAVE_GROUP 13
-#define IPV6_V6ONLY 26
-
-/* Only 8- and 16-bit views: dswifi's struct sockaddr_storage is 2-byte aligned, and sockaddr_in6 must fit in it. */
-struct in6_addr {
-    union {
-        uint8_t __u6_addr8[16];
-        uint16_t __u6_addr16[8];
-    } __u6_addr;
-};
-#define s6_addr __u6_addr.__u6_addr8
-#define s6_addr16 __u6_addr.__u6_addr16
-
-/* Packed so that it can live inside a sockaddr_storage (28 bytes, 2-byte aligned) without alignment faults. */
-struct __attribute__((packed)) sockaddr_in6 {
-    sa_family_t sin6_family;
-    in_port_t sin6_port;
-    uint32_t sin6_flowinfo;
-    struct in6_addr sin6_addr;
-    uint32_t sin6_scope_id;
-};
+#endif
+#ifndef IPV6_V6ONLY
+#define IPV6_V6ONLY 27
+#endif
 
 struct ipv6_mreq {
     struct in6_addr ipv6mr_multiaddr;
     unsigned int ipv6mr_interface;
 };
 
-extern const struct in6_addr in6addr_any;
 extern const struct in6_addr in6addr_loopback;
-#define IN6ADDR_ANY_INIT {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}}
-#define IN6ADDR_LOOPBACK_INIT {{{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}}}
+#ifndef IN6ADDR_ANY_INIT
+#define IN6ADDR_ANY_INIT {{{0, 0, 0, 0}}}
+#endif
+#ifndef IN6ADDR_LOOPBACK_INIT
+#define IN6ADDR_LOOPBACK_INIT {{{0, 0, 0, 0x01000000u}}}
+#endif
 
+#ifndef IN6_IS_ADDR_UNSPECIFIED
 #define IN6_IS_ADDR_UNSPECIFIED(a) (memcmp((a), &in6addr_any, sizeof(struct in6_addr)) == 0)
+#endif
+#ifndef IN6_IS_ADDR_LOOPBACK
 #define IN6_IS_ADDR_LOOPBACK(a) (memcmp((a), &in6addr_loopback, sizeof(struct in6_addr)) == 0)
+#endif
+#ifndef IN6_IS_ADDR_MULTICAST
 #define IN6_IS_ADDR_MULTICAST(a) (((const uint8_t*)(a))[0] == 0xff)
+#endif
+#ifndef IN6_IS_ADDR_LINKLOCAL
 #define IN6_IS_ADDR_LINKLOCAL(a) (((const uint8_t*)(a))[0] == 0xfe && (((const uint8_t*)(a))[1] & 0xc0) == 0x80)
+#endif
+#ifndef IN6_IS_ADDR_SITELOCAL
 #define IN6_IS_ADDR_SITELOCAL(a) (((const uint8_t*)(a))[0] == 0xfe && (((const uint8_t*)(a))[1] & 0xc0) == 0xc0)
+#endif
+#ifndef IN6_IS_ADDR_V4MAPPED
 #define IN6_IS_ADDR_V4MAPPED(a) (memcmp((a), "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12) == 0)
+#endif
 
 #ifdef __cplusplus
 }

@@ -13,7 +13,7 @@ workflows that build and release them. The consoles are built and released **tog
 | `3ds-armv6k` | [`platforms/3ds`](platforms/3ds) | devkitARM, libctru | [Nintendo 3DS](https://github.com/faqro/wiistero/blob/main/docs/platforms/3ds.md) |
 | `wiiu-ppc` | [`platforms/wiiu`](platforms/wiiu) | devkitPPC, WUT | [Nintendo Wii U](https://github.com/faqro/wiistero/blob/main/docs/platforms/wiiu.md) |
 | `vita-armv7` | [`platforms/vita`](platforms/vita) | VitaSDK | [PlayStation Vita](https://github.com/faqro/wiistero/blob/main/docs/platforms/vita.md) |
-| none (experimental) | [`platforms/nds`](platforms/nds) | devkitARM, calico, libnds, dswifi | [Nintendo DS](https://github.com/faqro/wiistero/blob/main/docs/platforms/nds.md) |
+| none (experimental) | [`platforms/nds`](platforms/nds) | BlocksDS, libnds, dswifi | [Nintendo DS](https://github.com/faqro/wiistero/blob/main/docs/platforms/nds.md) |
 
 The Nintendo DS module is **experimental**: it is not built, tested or released by GitHub Actions, and it is not part of the version-pinned release.
 Build it locally (see its page); [`examples/arena`](examples/arena) is a small multiplayer game for the DS and Windows.
@@ -44,7 +44,7 @@ cmake --build build-wii --target wiistero_pack
 
 For the Vita: `export VITASDK=/usr/local/vitasdk` and `-DCMAKE_TOOLCHAIN_FILE=toolchains/VitaToolchain.cmake`.
 
-For the experimental Nintendo DS module (devkitARM, `toolchains/NDSToolchain.cmake`; never built by GitHub Actions) see the [DS page](https://github.com/faqro/wiistero/blob/main/docs/platforms/nds.md).
+For the experimental Nintendo DS module (BlocksDS, `toolchains/NDSToolchain.cmake`; never built by GitHub Actions) see the [DS page](https://github.com/faqro/wiistero/blob/main/docs/platforms/nds.md).
 
 Add `-DWIISTERO_CORE_DIR=../wiistero` to build against a local checkout of the core instead of the tag in `core.lock`.
 

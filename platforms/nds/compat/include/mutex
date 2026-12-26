@@ -1,0 +1,138 @@
+// BlocksDS C++ <mutex> shim: Wonderful Toolchain's libstdc++ is built without gthreads (_GLIBCXX_HAS_GTHREADS),
+// so it omits std::mutex, std::recursive_mutex, std::timed_mutex and std::recursive_timed_mutex.
+// Define the mutex classes BEFORE #include_next <mutex> so that real <mutex>'s nested #include <condition_variable>
+// already sees std::mutex.
+#ifndef WIISTERO_NDS_COMPAT_MUTEX
+#define WIISTERO_NDS_COMPAT_MUTEX
+
+#if defined(__cplusplus) && __has_include(<bits/c++config.h>)
+#include <bits/c++config.h>
+#endif
+
+#if defined(__cplusplus) && !defined(_GLIBCXX_HAS_GTHREADS)
+
+#include <chrono>
+#include <pthread.h>
+#include <system_error>
+#include <tuple>
+#include <unistd.h>
+
+namespace std {
+
+class mutex {
+public:
+    using native_handle_type = pthread_mutex_t*;
+
+    constexpr mutex() noexcept = default;
+    mutex(const mutex&) = delete;
+    mutex& operator=(const mutex&) = delete;
+
+    void lock() {
+        int rc = pthread_mutex_lock(&m_);
+        if (rc != 0) throw system_error(rc, generic_category());
+    }
+
+    bool try_lock() noexcept { return pthread_mutex_trylock(&m_) == 0; }
+
+    void unlock() { pthread_mutex_unlock(&m_); }
+
+    native_handle_type native_handle() noexcept { return &m_; }
+
+private:
+    pthread_mutex_t m_ = PTHREAD_MUTEX_INITIALIZER;
+};
+
+class recursive_mutex {
+public:
+    using native_handle_type = pthread_mutex_t*;
+
+    constexpr recursive_mutex() noexcept = default;
+    recursive_mutex(const recursive_mutex&) = delete;
+    recursive_mutex& operator=(const recursive_mutex&) = delete;
+
+    void lock() {
+        int rc = pthread_mutex_lock(&m_);
+        if (rc != 0) throw system_error(rc, generic_category());
+    }
+
+    bool try_lock() noexcept { return pthread_mutex_trylock(&m_) == 0; }
+
+    void unlock() { pthread_mutex_unlock(&m_); }
+
+    native_handle_type native_handle() noexcept { return &m_; }
+
+private:
+    pthread_mutex_t m_ = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+};
+
+class timed_mutex {
+public:
+    using native_handle_type = pthread_mutex_t*;
+
+    constexpr timed_mutex() noexcept = default;
+    timed_mutex(const timed_mutex&) = delete;
+    timed_mutex& operator=(const timed_mutex&) = delete;
+
+    void lock() { m_.lock(); }
+    bool try_lock() noexcept { return m_.try_lock(); }
+    void unlock() { m_.unlock(); }
+
+    template <typename Rep, typename Period>
+    bool try_lock_for(const chrono::duration<Rep, Period>& rel_time) {
+        return try_lock_until(chrono::steady_clock::now() + rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    bool try_lock_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        for (;;) {
+            if (m_.try_lock()) return true;
+            if (Clock::now() >= abs_time) return false;
+            sched_yield();
+        }
+    }
+
+    native_handle_type native_handle() noexcept { return m_.native_handle(); }
+
+private:
+    mutex m_;
+};
+
+class recursive_timed_mutex {
+public:
+    using native_handle_type = pthread_mutex_t*;
+
+    constexpr recursive_timed_mutex() noexcept = default;
+    recursive_timed_mutex(const recursive_timed_mutex&) = delete;
+    recursive_timed_mutex& operator=(const recursive_timed_mutex&) = delete;
+
+    void lock() { m_.lock(); }
+    bool try_lock() noexcept { return m_.try_lock(); }
+    void unlock() { m_.unlock(); }
+
+    template <typename Rep, typename Period>
+    bool try_lock_for(const chrono::duration<Rep, Period>& rel_time) {
+        return try_lock_until(chrono::steady_clock::now() + rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    bool try_lock_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        for (;;) {
+            if (m_.try_lock()) return true;
+            if (Clock::now() >= abs_time) return false;
+            sched_yield();
+        }
+    }
+
+    native_handle_type native_handle() noexcept { return m_.native_handle(); }
+
+private:
+    recursive_mutex m_;
+};
+
+} // namespace std
+
+#endif
+
+#include_next <mutex>
+
+#endif

@@ -1,0 +1,171 @@
+// BlocksDS C++ <condition_variable> shim: Wonderful Toolchain's libstdc++ is built without gthreads
+// (_GLIBCXX_HAS_GTHREADS), so it omits std::condition_variable and std::condition_variable_any.
+#ifndef WIISTERO_NDS_COMPAT_CONDITION_VARIABLE
+#define WIISTERO_NDS_COMPAT_CONDITION_VARIABLE
+
+#include_next <condition_variable>
+
+#if defined(__cplusplus) && !defined(_GLIBCXX_HAS_GTHREADS)
+
+#include <chrono>
+#include <errno.h>
+#include <memory>
+#include <mutex>
+#include <pthread.h>
+#include <time.h>
+
+namespace std {
+
+enum class cv_status { no_timeout, timeout };
+
+namespace wiistero_cv_detail {
+template <typename Rep, typename Period>
+inline timespec monotonicDeadline(const chrono::duration<Rep, Period>& rel) {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    auto ns = chrono::duration_cast<chrono::nanoseconds>(rel);
+    if (ns.count() <= 0) return ts;
+    // Clamp to 1 hour to keep arithmetic well within range; a capped wake-up is a harmless spurious wake.
+    constexpr int64_t kMaxNs = 3600LL * 1000000000LL;
+    int64_t addNs = ns.count() > kMaxNs ? kMaxNs : ns.count();
+    ts.tv_sec += static_cast<time_t>(addNs / 1000000000LL);
+    ts.tv_nsec += static_cast<long>(addNs % 1000000000LL);
+    if (ts.tv_nsec >= 1000000000L) {
+        ts.tv_sec += 1;
+        ts.tv_nsec -= 1000000000L;
+    }
+    return ts;
+}
+} // namespace wiistero_cv_detail
+
+class condition_variable {
+public:
+    using native_handle_type = pthread_cond_t*;
+
+    constexpr condition_variable() noexcept = default;
+    ~condition_variable() = default;
+    condition_variable(const condition_variable&) = delete;
+    condition_variable& operator=(const condition_variable&) = delete;
+
+    void notify_one() noexcept { pthread_cond_signal(&cv_); }
+    void notify_all() noexcept { pthread_cond_broadcast(&cv_); }
+
+    void wait(unique_lock<mutex>& lock) { pthread_cond_wait(&cv_, lock.mutex()->native_handle()); }
+
+    template <typename Predicate>
+    void wait(unique_lock<mutex>& lock, Predicate pred) {
+        while (!pred()) wait(lock);
+    }
+
+    template <typename Rep, typename Period>
+    cv_status wait_for(unique_lock<mutex>& lock, const chrono::duration<Rep, Period>& rel_time) {
+        if (rel_time <= chrono::duration<Rep, Period>::zero()) return cv_status::timeout;
+        const timespec deadline = wiistero_cv_detail::monotonicDeadline(rel_time);
+        const int rc = pthread_cond_timedwait(&cv_, lock.mutex()->native_handle(), &deadline);
+        return rc == ETIMEDOUT ? cv_status::timeout : cv_status::no_timeout;
+    }
+
+    template <typename Rep, typename Period, typename Predicate>
+    bool wait_for(unique_lock<mutex>& lock, const chrono::duration<Rep, Period>& rel_time, Predicate pred) {
+        return wait_until(lock, chrono::steady_clock::now() + rel_time, std::move(pred));
+    }
+
+    template <typename Clock, typename Duration>
+    cv_status wait_until(unique_lock<mutex>& lock, const chrono::time_point<Clock, Duration>& abs_time) {
+        const auto rel = abs_time - Clock::now();
+        if (rel <= Duration::zero()) return cv_status::timeout;
+        const timespec deadline = wiistero_cv_detail::monotonicDeadline(rel);
+        const int rc = pthread_cond_timedwait(&cv_, lock.mutex()->native_handle(), &deadline);
+        return rc == ETIMEDOUT ? cv_status::timeout : cv_status::no_timeout;
+    }
+
+    template <typename Clock, typename Duration, typename Predicate>
+    bool wait_until(unique_lock<mutex>& lock, const chrono::time_point<Clock, Duration>& abs_time, Predicate pred) {
+        while (!pred()) {
+            if (wait_until(lock, abs_time) == cv_status::timeout) return pred();
+        }
+        return true;
+    }
+
+    native_handle_type native_handle() noexcept { return &cv_; }
+
+private:
+    pthread_cond_t cv_ = {0, 0, CLOCK_MONOTONIC};
+};
+
+class condition_variable_any {
+public:
+    condition_variable_any() : mutex_(make_shared<mutex>()) {}
+    ~condition_variable_any() = default;
+    condition_variable_any(const condition_variable_any&) = delete;
+    condition_variable_any& operator=(const condition_variable_any&) = delete;
+
+    void notify_one() noexcept {
+        lock_guard<mutex> l(*mutex_);
+        cv_.notify_one();
+    }
+
+    void notify_all() noexcept {
+        lock_guard<mutex> l(*mutex_);
+        cv_.notify_all();
+    }
+
+    template <typename Lock>
+    void wait(Lock& lock) {
+        shared_ptr<mutex> m = mutex_;
+        unique_lock<mutex> inner(*m);
+        struct UnlockGuard {
+            Lock& l;
+            ~UnlockGuard() { l.lock(); }
+        };
+        lock.unlock();
+        UnlockGuard guard{lock};
+        cv_.wait(inner);
+    }
+
+    template <typename Lock, typename Predicate>
+    void wait(Lock& lock, Predicate pred) {
+        while (!pred()) wait(lock);
+    }
+
+    template <typename Lock, typename Clock, typename Duration>
+    cv_status wait_until(Lock& lock, const chrono::time_point<Clock, Duration>& abs_time) {
+        shared_ptr<mutex> m = mutex_;
+        unique_lock<mutex> inner(*m);
+        struct UnlockGuard {
+            Lock& l;
+            ~UnlockGuard() { l.lock(); }
+        };
+        lock.unlock();
+        UnlockGuard guard{lock};
+        return cv_.wait_until(inner, abs_time);
+    }
+
+    template <typename Lock, typename Clock, typename Duration, typename Predicate>
+    bool wait_until(Lock& lock, const chrono::time_point<Clock, Duration>& abs_time, Predicate pred) {
+        while (!pred()) {
+            if (wait_until(lock, abs_time) == cv_status::timeout) return pred();
+        }
+        return true;
+    }
+
+    template <typename Lock, typename Rep, typename Period>
+    cv_status wait_for(Lock& lock, const chrono::duration<Rep, Period>& rel_time) {
+        return wait_until(lock, chrono::steady_clock::now() + rel_time);
+    }
+
+    template <typename Lock, typename Rep, typename Period, typename Predicate>
+    bool wait_for(Lock& lock, const chrono::duration<Rep, Period>& rel_time, Predicate pred) {
+        return wait_until(lock, chrono::steady_clock::now() + rel_time, std::move(pred));
+    }
+
+private:
+    shared_ptr<mutex> mutex_;
+    condition_variable cv_;
+};
+
+} // namespace std
+
+#endif
+
+#endif

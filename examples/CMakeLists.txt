@@ -19,10 +19,10 @@ elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "vita")
     target_link_libraries(basic_room_vita PRIVATE wiistero wiistero_vita_debugscreen)
     wiistero_vita_package(basic_room_vita TITLE_ID WSTR00001 NAME "Wiistero basic room")
 elseif(WIISTERO_HOMEBREW_PLATFORM STREQUAL "nds")
-    # Experimental DS: the Wiistero smoke test (signaling only) and the demo game (a .nds ROM each; also builds on
-    # Windows, see arena/CMakeLists.txt).
+    # Experimental DS (BlocksDS): the Wiistero smoke test and the demo game (a .nds ROM each; also builds on
+    # Windows, see arena/CMakeLists.txt). libfat is built into libnds9 in BlocksDS.
     add_executable(basic_room_nds basic-room/nds_main.cpp)
-    target_link_libraries(basic_room_nds PRIVATE wiistero fat)
+    target_link_libraries(basic_room_nds PRIVATE wiistero)
     nds_create_rom(basic_room_nds NAME "Wiistero DS" SUBTITLE1 "Experimental Wiistero client"
                    SUBTITLE2 "github.com/faqro/wiistero")
     add_subdirectory(arena)

@@ -1,14 +1,14 @@
 /* Atomic operations for the ARM946E-S in the Nintendo DS (ARMv5TE): it has no load/store-exclusive instructions, so GCC
  * turns std::atomic read-modify-write operations into calls to the libgcc atomic ABI (__atomic_*_N) and the legacy
  * __sync_*_N functions, and nothing provides them. The ARM9 is a single core, so masking interrupts around the
- * operation (calico's armIrqLockByPsr) is enough: no other thread or interrupt handler can run in between. Plain
- * aligned loads and stores are already atomic and are inlined by GCC for 1, 2 and 4 bytes. */
-#include <calico/arm/common.h>
+ * operation (libnds enterCriticalSection/leaveCriticalSection) is enough: no other cothread or interrupt handler can
+ * run in between. Plain aligned loads and stores are already atomic and are inlined by GCC for 1, 2 and 4 bytes. */
+#include <nds/interrupts.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-#define ATOMIC_BEGIN ArmIrqState irqState_ = armIrqLockByPsr()
-#define ATOMIC_END armIrqUnlockByPsr(irqState_)
+#define ATOMIC_BEGIN int irqState_ = enterCriticalSection()
+#define ATOMIC_END leaveCriticalSection(irqState_)
 
 #define DEFINE_SIZE(N, T)                                                                                       \
     T __atomic_load_##N(const volatile void* p, int mo) {                                                       \
@@ -89,7 +89,7 @@ DEFINE_SIZE(2, uint16_t)
 DEFINE_SIZE(4, uint32_t)
 DEFINE_SIZE(8, uint64_t)
 
-void __sync_synchronize(void) {}
+/* __sync_synchronize is provided by BlocksDS ds_arm9.specs (--defsym=__sync_synchronize=__sync_synchronize_none). */
 
 bool __atomic_test_and_set(volatile void* p, int mo) {
     (void)mo;

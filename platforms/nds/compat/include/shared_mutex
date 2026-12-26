@@ -1,0 +1,90 @@
+// BlocksDS C++ <shared_mutex> shim: Wonderful Toolchain's libstdc++ is built without gthreads (_GLIBCXX_HAS_GTHREADS),
+// so it omits std::shared_mutex and std::shared_timed_mutex. Provide them on top of compat/nds_threads.c.
+#ifndef WIISTERO_NDS_COMPAT_SHARED_MUTEX
+#define WIISTERO_NDS_COMPAT_SHARED_MUTEX
+
+#include_next <shared_mutex>
+
+#if defined(__cplusplus) && !defined(_GLIBCXX_HAS_GTHREADS)
+
+#include <chrono>
+#include <pthread.h>
+#include <system_error>
+
+namespace std {
+
+class shared_mutex {
+public:
+    constexpr shared_mutex() noexcept = default;
+    ~shared_mutex() = default;
+    shared_mutex(const shared_mutex&) = delete;
+    shared_mutex& operator=(const shared_mutex&) = delete;
+
+    void lock() {
+        int rc = pthread_rwlock_wrlock(&rw_);
+        if (rc != 0) throw system_error(rc, generic_category());
+    }
+    bool try_lock() noexcept { return pthread_rwlock_trywrlock(&rw_) == 0; }
+    void unlock() { pthread_rwlock_unlock(&rw_); }
+
+    void lock_shared() {
+        int rc = pthread_rwlock_rdlock(&rw_);
+        if (rc != 0) throw system_error(rc, generic_category());
+    }
+    bool try_lock_shared() noexcept { return pthread_rwlock_tryrdlock(&rw_) == 0; }
+    void unlock_shared() { pthread_rwlock_unlock(&rw_); }
+
+private:
+    pthread_rwlock_t rw_ = PTHREAD_RWLOCK_INITIALIZER;
+};
+
+class shared_timed_mutex {
+public:
+    constexpr shared_timed_mutex() noexcept = default;
+    ~shared_timed_mutex() = default;
+    shared_timed_mutex(const shared_timed_mutex&) = delete;
+    shared_timed_mutex& operator=(const shared_timed_mutex&) = delete;
+
+    void lock() { m_.lock(); }
+    bool try_lock() noexcept { return m_.try_lock(); }
+    void unlock() { m_.unlock(); }
+
+    template <typename Rep, typename Period>
+    bool try_lock_for(const chrono::duration<Rep, Period>& rel_time) {
+        return try_lock_until(chrono::steady_clock::now() + rel_time);
+    }
+    template <typename Clock, typename Duration>
+    bool try_lock_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        for (;;) {
+            if (m_.try_lock()) return true;
+            if (Clock::now() >= abs_time) return false;
+            sched_yield();
+        }
+    }
+
+    void lock_shared() { m_.lock_shared(); }
+    bool try_lock_shared() noexcept { return m_.try_lock_shared(); }
+    void unlock_shared() { m_.unlock_shared(); }
+
+    template <typename Rep, typename Period>
+    bool try_lock_shared_for(const chrono::duration<Rep, Period>& rel_time) {
+        return try_lock_shared_until(chrono::steady_clock::now() + rel_time);
+    }
+    template <typename Clock, typename Duration>
+    bool try_lock_shared_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        for (;;) {
+            if (m_.try_lock_shared()) return true;
+            if (Clock::now() >= abs_time) return false;
+            sched_yield();
+        }
+    }
+
+private:
+    shared_mutex m_;
+};
+
+} // namespace std
+
+#endif
+
+#endif

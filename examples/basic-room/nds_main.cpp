@@ -1,4 +1,4 @@
-// Minimal Nintendo DS / DS Lite Wiistero client. EXPERIMENTAL: this is the smoke test for the DS platform module.
+// Minimal Nintendo DS / DS Lite Wiistero client (BlocksDS). EXPERIMENTAL: this is the smoke test for the DS platform module.
 //
 // Joins the room on the relays and reports peers joining and leaving. Wi-Fi comes from the connection saved in the DS firmware settings.
 // Put a CA bundle (e.g. Mozilla's cacert.pem) at fat:/wiistero/cacert.pem so wss:// relays verify.
@@ -29,11 +29,13 @@ static void waitForStart() {
     for (;;) {
         scanKeys();
         if (keysDown() & KEY_START) return;
-        swiWaitForVBlank();
+        cothread_yield_irq(IRQ_VBLANK);
     }
 }
 
 int main() {
+    systemCounterSetup();
+    irqEnable(IRQ_VBLANK);
     consoleDemoInit();
     std::printf("Wiistero DS (experimental)\nConnecting to Wi-Fi...\n");
 
@@ -65,7 +67,7 @@ int main() {
         scanKeys();
         if (keysDown() & KEY_START) break;
         client.update();
-        swiWaitForVBlank(); // never blocks on networking
+        cothread_yield_irq(IRQ_VBLANK); // lets lwIP and Wiistero cothreads run while waiting for VBlank
     }
     room->leave();
     client.shutdown();

@@ -1,0 +1,472 @@
+// BlocksDS C++ <future> shim: Wonderful Toolchain's libstdc++ is built without gthreads (_GLIBCXX_HAS_GTHREADS),
+// so it omits std::future, std::shared_future, std::promise and std::packaged_task.
+// Provide them on top of our cothread-backed std::mutex and std::condition_variable.
+#ifndef WIISTERO_NDS_COMPAT_FUTURE
+#define WIISTERO_NDS_COMPAT_FUTURE
+
+#if defined(__cplusplus) && __has_include(<bits/c++config.h>)
+#include <bits/c++config.h>
+#endif
+
+#include_next <future>
+
+#if defined(__cplusplus) && !defined(_GLIBCXX_HAS_GTHREADS)
+
+#include <chrono>
+#include <condition_variable>
+#include <exception>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <system_error>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+namespace std {
+
+namespace wiistero_future_detail {
+
+template <typename T>
+struct SharedState {
+    mutex mtx;
+    condition_variable cv;
+    bool ready = false;
+    bool retrieved = false;
+    optional<T> value;
+    exception_ptr exc;
+
+    void wait() {
+        unique_lock<mutex> lock(mtx);
+        cv.wait(lock, [this] { return ready; });
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) {
+        unique_lock<mutex> lock(mtx);
+        return cv.wait_for(lock, rel_time, [this] { return ready; }) ? future_status::ready : future_status::timeout;
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        unique_lock<mutex> lock(mtx);
+        return cv.wait_until(lock, abs_time, [this] { return ready; }) ? future_status::ready : future_status::timeout;
+    }
+
+    template <typename U>
+    void set_value(U&& v) {
+        lock_guard<mutex> lock(mtx);
+        if (ready) throw future_error(future_errc::promise_already_satisfied);
+        value.emplace(std::forward<U>(v));
+        ready = true;
+        cv.notify_all();
+    }
+
+    void set_exception(exception_ptr e) {
+        lock_guard<mutex> lock(mtx);
+        if (ready) throw future_error(future_errc::promise_already_satisfied);
+        exc = std::move(e);
+        ready = true;
+        cv.notify_all();
+    }
+
+    void set_broken() {
+        lock_guard<mutex> lock(mtx);
+        if (!ready) {
+            exc = make_exception_ptr(future_error(future_errc::broken_promise));
+            ready = true;
+            cv.notify_all();
+        }
+    }
+
+    T get_move() {
+        unique_lock<mutex> lock(mtx);
+        cv.wait(lock, [this] { return ready; });
+        if (exc) rethrow_exception(exc);
+        return std::move(*value);
+    }
+
+    const T& get_cref() {
+        unique_lock<mutex> lock(mtx);
+        cv.wait(lock, [this] { return ready; });
+        if (exc) rethrow_exception(exc);
+        return *value;
+    }
+};
+
+template <>
+struct SharedState<void> {
+    mutex mtx;
+    condition_variable cv;
+    bool ready = false;
+    bool retrieved = false;
+    exception_ptr exc;
+
+    void wait() {
+        unique_lock<mutex> lock(mtx);
+        cv.wait(lock, [this] { return ready; });
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) {
+        unique_lock<mutex> lock(mtx);
+        return cv.wait_for(lock, rel_time, [this] { return ready; }) ? future_status::ready : future_status::timeout;
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) {
+        unique_lock<mutex> lock(mtx);
+        return cv.wait_until(lock, abs_time, [this] { return ready; }) ? future_status::ready : future_status::timeout;
+    }
+
+    void set_value() {
+        lock_guard<mutex> lock(mtx);
+        if (ready) throw future_error(future_errc::promise_already_satisfied);
+        ready = true;
+        cv.notify_all();
+    }
+
+    void set_exception(exception_ptr e) {
+        lock_guard<mutex> lock(mtx);
+        if (ready) throw future_error(future_errc::promise_already_satisfied);
+        exc = std::move(e);
+        ready = true;
+        cv.notify_all();
+    }
+
+    void set_broken() {
+        lock_guard<mutex> lock(mtx);
+        if (!ready) {
+            exc = make_exception_ptr(future_error(future_errc::broken_promise));
+            ready = true;
+            cv.notify_all();
+        }
+    }
+
+    void get_void() {
+        unique_lock<mutex> lock(mtx);
+        cv.wait(lock, [this] { return ready; });
+        if (exc) rethrow_exception(exc);
+    }
+};
+
+} // namespace wiistero_future_detail
+
+template <typename T>
+class shared_future {
+public:
+    shared_future() noexcept = default;
+    shared_future(const shared_future&) noexcept = default;
+    shared_future(shared_future&&) noexcept = default;
+    shared_future(future<T>&& f) noexcept;
+    shared_future& operator=(const shared_future&) noexcept = default;
+    shared_future& operator=(shared_future&&) noexcept = default;
+
+    bool valid() const noexcept { return static_cast<bool>(state_); }
+
+    void wait() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->wait();
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_for(rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_until(abs_time);
+    }
+
+    const T& get() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->get_cref();
+    }
+
+private:
+    template <typename>
+    friend class future;
+    explicit shared_future(shared_ptr<wiistero_future_detail::SharedState<T>> s) noexcept : state_(std::move(s)) {}
+    shared_ptr<wiistero_future_detail::SharedState<T>> state_;
+};
+
+template <>
+class shared_future<void> {
+public:
+    shared_future() noexcept = default;
+    shared_future(const shared_future&) noexcept = default;
+    shared_future(shared_future&&) noexcept = default;
+    shared_future(future<void>&& f) noexcept;
+    shared_future& operator=(const shared_future&) noexcept = default;
+    shared_future& operator=(shared_future&&) noexcept = default;
+
+    bool valid() const noexcept { return static_cast<bool>(state_); }
+
+    void wait() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->wait();
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_for(rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_until(abs_time);
+    }
+
+    void get() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->get_void();
+    }
+
+private:
+    friend class future<void>;
+    explicit shared_future(shared_ptr<wiistero_future_detail::SharedState<void>> s) noexcept : state_(std::move(s)) {}
+    shared_ptr<wiistero_future_detail::SharedState<void>> state_;
+};
+
+template <typename T>
+class future {
+public:
+    future() noexcept = default;
+    future(const future&) = delete;
+    future(future&&) noexcept = default;
+    future& operator=(const future&) = delete;
+    future& operator=(future&&) noexcept = default;
+
+    bool valid() const noexcept { return static_cast<bool>(state_); }
+
+    shared_future<T> share() noexcept { return shared_future<T>(std::move(*this)); }
+
+    void wait() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->wait();
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_for(rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_until(abs_time);
+    }
+
+    T get() {
+        if (!state_) throw future_error(future_errc::no_state);
+        auto s = std::move(state_);
+        return s->get_move();
+    }
+
+private:
+    template <typename>
+    friend class shared_future;
+    template <typename>
+    friend class promise;
+    template <typename>
+    friend class packaged_task;
+    explicit future(shared_ptr<wiistero_future_detail::SharedState<T>> s) noexcept : state_(std::move(s)) {}
+    shared_ptr<wiistero_future_detail::SharedState<T>> state_;
+};
+
+template <>
+class future<void> {
+public:
+    future() noexcept = default;
+    future(const future&) = delete;
+    future(future&&) noexcept = default;
+    future& operator=(const future&) = delete;
+    future& operator=(future&&) noexcept = default;
+
+    bool valid() const noexcept { return static_cast<bool>(state_); }
+
+    shared_future<void> share() noexcept { return shared_future<void>(std::move(*this)); }
+
+    void wait() const {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->wait();
+    }
+
+    template <typename Rep, typename Period>
+    future_status wait_for(const chrono::duration<Rep, Period>& rel_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_for(rel_time);
+    }
+
+    template <typename Clock, typename Duration>
+    future_status wait_until(const chrono::time_point<Clock, Duration>& abs_time) const {
+        if (!state_) throw future_error(future_errc::no_state);
+        return state_->wait_until(abs_time);
+    }
+
+    void get() {
+        if (!state_) throw future_error(future_errc::no_state);
+        auto s = std::move(state_);
+        s->get_void();
+    }
+
+private:
+    friend class shared_future<void>;
+    friend class promise<void>;
+    template <typename>
+    friend class packaged_task;
+    explicit future(shared_ptr<wiistero_future_detail::SharedState<void>> s) noexcept : state_(std::move(s)) {}
+    shared_ptr<wiistero_future_detail::SharedState<void>> state_;
+};
+
+template <typename T>
+inline shared_future<T>::shared_future(future<T>&& f) noexcept : state_(std::move(f.state_)) {}
+
+inline shared_future<void>::shared_future(future<void>&& f) noexcept : state_(std::move(f.state_)) {}
+
+template <typename T>
+class promise {
+public:
+    promise() : state_(make_shared<wiistero_future_detail::SharedState<T>>()) {}
+    promise(const promise&) = delete;
+    promise(promise&&) noexcept = default;
+    promise& operator=(const promise&) = delete;
+    promise& operator=(promise&&) noexcept = default;
+
+    ~promise() {
+        if (state_) state_->set_broken();
+    }
+
+    void swap(promise& other) noexcept { state_.swap(other.state_); }
+
+    future<T> get_future() {
+        if (!state_) throw future_error(future_errc::no_state);
+        if (state_->retrieved) throw future_error(future_errc::future_already_retrieved);
+        state_->retrieved = true;
+        return future<T>(state_);
+    }
+
+    void set_value(const T& v) {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_value(v);
+    }
+
+    void set_value(T&& v) {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_value(std::move(v));
+    }
+
+    void set_exception(exception_ptr e) {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_exception(std::move(e));
+    }
+
+private:
+    shared_ptr<wiistero_future_detail::SharedState<T>> state_;
+};
+
+template <>
+class promise<void> {
+public:
+    promise() : state_(make_shared<wiistero_future_detail::SharedState<void>>()) {}
+    promise(const promise&) = delete;
+    promise(promise&&) noexcept = default;
+    promise& operator=(const promise&) = delete;
+    promise& operator=(promise&&) noexcept = default;
+
+    ~promise() {
+        if (state_) state_->set_broken();
+    }
+
+    void swap(promise& other) noexcept { state_.swap(other.state_); }
+
+    future<void> get_future() {
+        if (!state_) throw future_error(future_errc::no_state);
+        if (state_->retrieved) throw future_error(future_errc::future_already_retrieved);
+        state_->retrieved = true;
+        return future<void>(state_);
+    }
+
+    void set_value() {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_value();
+    }
+
+    void set_exception(exception_ptr e) {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_exception(std::move(e));
+    }
+
+private:
+    shared_ptr<wiistero_future_detail::SharedState<void>> state_;
+};
+
+template <typename R, typename... Args>
+class packaged_task<R(Args...)> {
+public:
+    packaged_task() noexcept = default;
+
+    template <typename F, typename = enable_if_t<!is_same_v<decay_t<F>, packaged_task>>>
+    explicit packaged_task(F&& f)
+        : fn_(std::forward<F>(f)), state_(make_shared<wiistero_future_detail::SharedState<R>>()) {}
+
+    packaged_task(const packaged_task&) = delete;
+    packaged_task(packaged_task&&) noexcept = default;
+    packaged_task& operator=(const packaged_task&) = delete;
+    packaged_task& operator=(packaged_task&&) noexcept = default;
+
+    ~packaged_task() {
+        if (state_) state_->set_broken();
+    }
+
+    bool valid() const noexcept { return static_cast<bool>(state_); }
+
+    void swap(packaged_task& other) noexcept {
+        fn_.swap(other.fn_);
+        state_.swap(other.state_);
+    }
+
+    future<R> get_future() {
+        if (!state_) throw future_error(future_errc::no_state);
+        if (state_->retrieved) throw future_error(future_errc::future_already_retrieved);
+        state_->retrieved = true;
+        return future<R>(state_);
+    }
+
+    void operator()(Args... args) {
+        if (!state_) throw future_error(future_errc::no_state);
+        try {
+            if constexpr (is_void_v<R>) {
+                fn_(std::forward<Args>(args)...);
+                state_->set_value();
+            } else {
+                state_->set_value(fn_(std::forward<Args>(args)...));
+            }
+        } catch (...) {
+            state_->set_exception(current_exception());
+        }
+    }
+
+    void reset() {
+        if (!state_) throw future_error(future_errc::no_state);
+        state_->set_broken();
+        state_ = make_shared<wiistero_future_detail::SharedState<R>>();
+    }
+
+private:
+    function<R(Args...)> fn_;
+    shared_ptr<wiistero_future_detail::SharedState<R>> state_;
+};
+
+} // namespace std
+
+#endif
+
+#endif

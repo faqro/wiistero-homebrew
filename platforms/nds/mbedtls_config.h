@@ -1,14 +1,61 @@
-/* mbedTLS configuration for devkitARM / calico (Nintendo DS and DS Lite). EXPERIMENTAL. */
+/* mbedTLS configuration for BlocksDS (Nintendo DS and DS Lite). EXPERIMENTAL. */
 #ifndef WIISTERO_MBEDTLS_CONFIG_NDS_H
 #define WIISTERO_MBEDTLS_CONFIG_NDS_H
 
 #include "../common/mbedtls_config_console.h"
 
-/* 4 MiB of RAM shared by code, heap and thread stacks: keep the TLS buffers small. Servers may send records up to 16 KiB, so
- * only the outgoing buffer shrinks. The elliptic-curve tables (window size, fixed-point comb) stay at mbedTLS' defaults: they
- * cost a few KiB and make ECDSA/ECDHE several times faster, which matters a lot on a 67 MHz ARM9. */
+/* 4 MiB of RAM shared by code, heap and cothread stacks: keep the TLS buffers small. Servers may send records up to
+ * 16 KiB, so only the outgoing buffer shrinks. Elliptic-curve tables stay at mbedTLS' defaults for faster ECDSA/ECDHE
+ * on the 67 MHz ARM9. */
 #undef MBEDTLS_SSL_MAX_CONTENT_LEN
 #define MBEDTLS_SSL_IN_CONTENT_LEN 16384
 #define MBEDTLS_SSL_OUT_CONTENT_LEN 4096
+
+/* Trim unused protocols, ciphers, hashes, curves and diagnostics to shrink ROM/RAM.
+ * Keep: TLS 1.2 + DTLS 1.2 + DTLS-SRTP (client and server roles for WebRTC DTLS), AES-GCM, ChaCha20-Poly1305,
+ * SHA-1 (WebSocket handshake), SHA-256/384/512, RSA (relay/TURN TLS certs), and curves P-256/P-384/secp256k1. */
+#undef MBEDTLS_SSL_PROTO_TLS1_3
+#undef MBEDTLS_SSL_SESSION_TICKETS
+#undef MBEDTLS_SSL_RENEGOTIATION
+#undef MBEDTLS_SSL_CACHE_C
+#undef MBEDTLS_SSL_TICKET_C
+
+#undef MBEDTLS_RIPEMD160_C
+#undef MBEDTLS_ARIA_C
+#undef MBEDTLS_CAMELLIA_C
+#undef MBEDTLS_DES_C
+#undef MBEDTLS_DHM_C
+#undef MBEDTLS_ECJPAKE_C
+#undef MBEDTLS_LMS_C
+#undef MBEDTLS_LMOTS_C
+#undef MBEDTLS_CCM_C
+#undef MBEDTLS_CMAC_C
+#undef MBEDTLS_NIST_KW_C
+#undef MBEDTLS_PKCS5_C
+#undef MBEDTLS_PKCS12_C
+#undef MBEDTLS_SHA3_C
+
+#undef MBEDTLS_KEY_EXCHANGE_PSK_ENABLED
+#undef MBEDTLS_KEY_EXCHANGE_DHE_PSK_ENABLED
+#undef MBEDTLS_KEY_EXCHANGE_ECDHE_PSK_ENABLED
+#undef MBEDTLS_KEY_EXCHANGE_RSA_PSK_ENABLED
+#undef MBEDTLS_KEY_EXCHANGE_DHE_RSA_ENABLED
+#undef MBEDTLS_KEY_EXCHANGE_RSA_ENABLED
+
+#undef MBEDTLS_ECP_DP_SECP192R1_ENABLED
+#undef MBEDTLS_ECP_DP_SECP224R1_ENABLED
+#undef MBEDTLS_ECP_DP_SECP521R1_ENABLED
+#undef MBEDTLS_ECP_DP_SECP192K1_ENABLED
+#undef MBEDTLS_ECP_DP_SECP224K1_ENABLED
+#undef MBEDTLS_ECP_DP_BP256R1_ENABLED
+#undef MBEDTLS_ECP_DP_BP384R1_ENABLED
+#undef MBEDTLS_ECP_DP_BP512R1_ENABLED
+#undef MBEDTLS_ECP_DP_CURVE25519_ENABLED
+#undef MBEDTLS_ECP_DP_CURVE448_ENABLED
+
+#undef MBEDTLS_SELF_TEST
+#undef MBEDTLS_ERROR_C
+#undef MBEDTLS_DEBUG_C
+#undef MBEDTLS_VERSION_FEATURES
 
 #endif

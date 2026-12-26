@@ -1,0 +1,8 @@
+// BlocksDS C++ <thread> shim: std::thread and std::this_thread are provided via compat/include/bits/std_thread.h
+// and compat/include/bits/this_thread_sleep.h so GCC 16's <thread> sees a real cothread-backed implementation.
+#ifndef WIISTERO_NDS_COMPAT_THREAD
+#define WIISTERO_NDS_COMPAT_THREAD
+
+#include_next <thread>
+
+#endif

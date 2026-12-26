@@ -1,7 +1,6 @@
-/* Force-included (-include) when compiling usrsctp (C) and libdatachannel (C++) for the NDS: the BSD/POSIX socket
- * constants and the ancillary-data (cmsg) API that dswifi's <sys/socket.h> lacks, and the byte-order functions that
- * dswifi declares only in <arpa/inet.h>. The values are the standard BSD ones; the NDS network stack never sees
- * them (usrsctp runs over libdatachannel's AF_CONN transport, not over real sockets). */
+/* Force-included (-include) when compiling usrsctp (C) and libdatachannel (C++) for the NDS (BlocksDS): the BSD/POSIX
+ * socket constants and ancillary-data (cmsg) API that BlocksDS dswifi's <sys/socket.h> lacks. The values are the
+ * standard BSD ones; the NDS network stack never sees them (usrsctp runs over libdatachannel's AF_CONN transport). */
 #ifndef WIISTERO_NDS_EXTRAS_H
 #define WIISTERO_NDS_EXTRAS_H
 
@@ -22,8 +21,6 @@ struct linger {
 #ifndef IPPROTO_RAW
 #define IPPROTO_RAW 255
 #endif
-
-
 #ifndef SOMAXCONN
 #define SOMAXCONN 128
 #endif
