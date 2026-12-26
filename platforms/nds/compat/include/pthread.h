@@ -79,6 +79,8 @@ int pthread_attr_setdetachstate(pthread_attr_t* attr, int detachstate);
 int pthread_attr_getdetachstate(const pthread_attr_t* attr, int* detachstate);
 
 int pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg);
+/* pthread_create() with a 48 KiB default stack, for the network stack's own threads (see platforms/nds/platform.cmake). */
+int wiistero_nds_pthread_create_small(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg);
 int pthread_join(pthread_t thread, void** retval);
 int pthread_detach(pthread_t thread);
 pthread_t pthread_self(void);

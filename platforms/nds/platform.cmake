@@ -18,7 +18,8 @@ wiistero_console_patch_command(WIISTERO_PLATFORM_LIBDATACHANNEL_PATCH DETACH)
 list(APPEND WIISTERO_PLATFORM_LIBDATACHANNEL_PATCH
      COMMAND ${CMAKE_COMMAND} -DDC_DIR=<SOURCE_DIR> -P ${WIISTERO_NDS_DIR}/../wiiu/patches/libdatachannel_tls.cmake
      COMMAND ${CMAKE_COMMAND} -DDC_DIR=<SOURCE_DIR> -P ${WIISTERO_NDS_DIR}/patches/libjuice_consent.cmake
-     COMMAND ${CMAKE_COMMAND} -DDC_DIR=<SOURCE_DIR> -P ${WIISTERO_NDS_DIR}/patches/usrsctp_sconn_len.cmake)
+     COMMAND ${CMAKE_COMMAND} -DDC_DIR=<SOURCE_DIR> -P ${WIISTERO_NDS_DIR}/patches/usrsctp_sconn_len.cmake
+     COMMAND ${CMAKE_COMMAND} -DDC_DIR=<SOURCE_DIR> -P ${WIISTERO_NDS_DIR}/patches/libdatachannel_no_lookup.cmake)
 
 function(wiistero_platform_prepare_dependencies)
     foreach(lang IN ITEMS C CXX)
@@ -67,6 +68,14 @@ function(wiistero_platform_configure_dependencies)
             target_compile_definitions(${dep} PRIVATE HAVE_SCONN_LEN)
         endif()
     endforeach()
+    # The network stack's own threads get smaller stacks than the game's (compat/nds_threads.c): libjuice and usrsctp call
+    # pthread_create() themselves, and Wiistero's std::thread calls it from compat/include/bits/std_thread.h.
+    # libdatachannel's keep the default: its pool workers run the DTLS handshake.
+    foreach(dep IN ITEMS juice juice-static usrsctp)
+        if(TARGET ${dep})
+            target_compile_definitions(${dep} PRIVATE pthread_create=wiistero_nds_pthread_create_small)
+        endif()
+    endforeach()
     # Socket constants and the cmsg API that BlocksDS dswifi's headers lack.
     if(TARGET usrsctp)
         target_compile_options(usrsctp PRIVATE "SHELL:-include ${WIISTERO_NDS_DIR}/compat/nds_extras.h")
@@ -81,13 +90,17 @@ function(wiistero_platform_configure_dependencies)
     endforeach()
 endfunction()
 
-set(WIISTERO_NDS_IO_WRAPPED poll read write close fcntl clock_gettime _ZNSt6chrono3_V212steady_clock3nowEv)
+set(WIISTERO_NDS_IO_WRAPPED poll read write close fcntl clock_gettime usleep _ZNSt6chrono3_V212steady_clock3nowEv)
 string(REPLACE ";" ",--wrap=" WIISTERO_NDS_IO_WRAP_LIST "${WIISTERO_NDS_IO_WRAPPED}")
 
 function(wiistero_platform_configure target)
+    # Every message is parsed and serialized as JSON: that code is worth its size at -O2 (the rest is -Oz).
+    set_source_files_properties(${WIISTERO_CORE_DIR}/src/utils/json.cpp TARGET_DIRECTORY ${target}
+        PROPERTIES COMPILE_OPTIONS "-O2")
     # pthreads and C++ threading primitives are provided by compat/nds_threads.c on top of BlocksDS cothread.
     set(CMAKE_THREAD_LIBS_INIT "" PARENT_SCOPE)
     target_compile_definitions(${target} PUBLIC WIISTERO_PLATFORM_NDS=1)
+    target_compile_definitions(${target} PRIVATE pthread_create=wiistero_nds_pthread_create_small)
     # usrsctp's default 1 MiB send and receive windows do not fit in the DS's heap (see the core's libdatachannel_backend.cpp).
     target_compile_definitions(${target} PRIVATE WIISTERO_RTC_SCTP_BUFFER_BYTES=32768
         # a TLS handshake takes the 67 MHz ARM9 many seconds, and relays are handshaken one after the other

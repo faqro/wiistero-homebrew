@@ -16,7 +16,16 @@
 #include <time.h>
 
 #ifndef WIISTERO_NDS_THREAD_STACK_SIZE
+/* Per cothread, for the game's own threads and libdatachannel's pool workers, which run the DTLS handshake (measured
+ * high-water mark 77 KiB). */
 #define WIISTERO_NDS_THREAD_STACK_SIZE (96u * 1024u)
+#endif
+
+#ifndef WIISTERO_NDS_SMALL_STACK_SIZE
+/* For the network stack's other threads (platform.cmake compiles them with
+ * -Dpthread_create=wiistero_nds_pthread_create_small). Measured high-water marks: libjuice 30 KiB, Wiistero's engine
+ * thread 24 KiB, the others under 8 KiB. */
+#define WIISTERO_NDS_SMALL_STACK_SIZE (48u * 1024u)
 #endif
 
 #define WIISTERO_NDS_MAX_KEYS 16
@@ -35,6 +44,7 @@ struct wiistero_tls_node {
 
 struct wiistero_thread_entry {
     cothread_t tid;
+    pthread_t id; /* cothread ids (addresses) are reused after exit, so pthread_t is a serial */
     void* (*start)(void*);
     void* arg;
     void* retval;
@@ -42,6 +52,10 @@ struct wiistero_thread_entry {
     int finished;
     struct wiistero_thread_entry* next;
 };
+
+/* Marks the pthread_t of a cothread not created here (main(), or libnds cothread_create() by the game); serials never
+ * reach this bit. */
+#define WIISTERO_NDS_FOREIGN_THREAD 0x80000000u
 
 static struct wiistero_key_slot g_keys[WIISTERO_NDS_MAX_KEYS];
 static struct wiistero_tls_node* g_tls_head = NULL;
@@ -93,9 +107,9 @@ static void cleanup_tls_for(cothread_t tid) {
     }
 }
 
-static struct wiistero_thread_entry* find_entry_by_tid(cothread_t tid) {
+static struct wiistero_thread_entry* find_entry(pthread_t id) {
     for (struct wiistero_thread_entry* e = g_threads_head; e; e = e->next) {
-        if (e->tid == tid) return e;
+        if (e->id == id) return e;
     }
     return NULL;
 }
@@ -157,9 +171,8 @@ int pthread_attr_getdetachstate(const pthread_attr_t* attr, int* detachstate) {
 }
 
 /* ---------------------------------------------------------------- threads */
-int pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg) {
+static int create_thread(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg, size_t stack) {
     if (!thread || !start) return EINVAL;
-    size_t stack = WIISTERO_NDS_THREAD_STACK_SIZE;
     int detached = 0;
     if (attr) {
         if (attr->stack_size > stack) stack = attr->stack_size;
@@ -170,13 +183,17 @@ int pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)
 
     struct wiistero_thread_entry* e = (struct wiistero_thread_entry*)calloc(1, sizeof *e);
     if (!e) return ENOMEM;
+    static pthread_t serial;
+    e->id = ++serial;
     e->start = start;
     e->arg = arg;
     e->detached = detached;
     e->next = g_threads_head;
     g_threads_head = e;
 
-    cothread_t tid = cothread_create(thread_trampoline, e, stack, detached ? COTHREAD_DETACHED : 0);
+    /* Always a detached cothread, so its stack is freed once it returns: a finished joinable cothread stays in libnds's
+     * list, which then never halts the CPU (BlocksDS 1.25.0 only halts when every listed cothread is waiting). */
+    cothread_t tid = cothread_create(thread_trampoline, e, stack, COTHREAD_DETACHED);
     if (tid < 0) {
         int err = errno ? errno : EAGAIN;
         remove_entry(e);
@@ -184,23 +201,27 @@ int pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)
         return err;
     }
     e->tid = tid;
-    *thread = (pthread_t)(tid + 1);
+    *thread = e->id;
     return 0;
+}
+
+int pthread_create(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg) {
+    return create_thread(thread, attr, start, arg, WIISTERO_NDS_THREAD_STACK_SIZE);
+}
+
+int wiistero_nds_pthread_create_small(pthread_t* thread, const pthread_attr_t* attr, void* (*start)(void*), void* arg) {
+    return create_thread(thread, attr, start, arg, WIISTERO_NDS_SMALL_STACK_SIZE);
 }
 
 int pthread_join(pthread_t thread, void** retval) {
     if (thread == 0) return ESRCH;
-    cothread_t tid = (cothread_t)(thread - 1);
-    if (tid == cothread_get_current()) return EDEADLK;
+    if (thread == pthread_self()) return EDEADLK;
 
-    struct wiistero_thread_entry* e = find_entry_by_tid(tid);
+    struct wiistero_thread_entry* e = find_entry(thread);
     if (!e || e->detached) return EINVAL;
 
     while (!e->finished) {
         cothread_yield_signal(sig_for_ptr(e));
-    }
-    while (!cothread_has_joined(tid)) {
-        cothread_yield();
     }
     if (retval) *retval = e->retval;
     remove_entry(e);
@@ -210,20 +231,24 @@ int pthread_join(pthread_t thread, void** retval) {
 
 int pthread_detach(pthread_t thread) {
     if (thread == 0) return ESRCH;
-    cothread_t tid = (cothread_t)(thread - 1);
-    struct wiistero_thread_entry* e = find_entry_by_tid(tid);
+    struct wiistero_thread_entry* e = find_entry(thread);
     if (!e || e->detached) return EINVAL;
     if (e->finished) {
-        while (!cothread_has_joined(tid)) cothread_yield();
         remove_entry(e);
         free(e);
         return 0;
     }
     e->detached = 1;
-    return cothread_detach(tid) == 0 ? 0 : (errno ? errno : EINVAL);
+    return 0;
 }
 
-pthread_t pthread_self(void) { return (pthread_t)(cothread_get_current() + 1); }
+pthread_t pthread_self(void) {
+    const cothread_t tid = cothread_get_current();
+    for (struct wiistero_thread_entry* e = g_threads_head; e; e = e->next) {
+        if (e->tid == tid && !e->finished) return e->id;
+    }
+    return WIISTERO_NDS_FOREIGN_THREAD | (pthread_t)tid; /* cothread ids are unique among live cothreads */
+}
 
 int pthread_equal(pthread_t t1, pthread_t t2) { return t1 == t2; }
 
@@ -393,9 +418,10 @@ int pthread_cond_timedwait(pthread_cond_t* cond, pthread_mutex_t* mutex, const s
             rc = ETIMEDOUT;
             break;
         }
-        /* Wake immediately on signal, or at least once per VBlank (~16.7 ms) to re-check the deadline. */
+        /* Wake immediately on signal, or at least once per VBlank (~16.7 ms) to re-check the deadline. The FIFO IRQ lets a
+         * halted scheduler run threads that ARM7 messages signal. */
         if (REG_IE & IRQ_VBLANK) {
-            cothread_yield_irq_or_signal(IRQ_VBLANK, sig_for_ptr(cond));
+            cothread_yield_irq_or_signal(IRQ_VBLANK | IRQ_RECV_FIFO, sig_for_ptr(cond));
         } else {
             cothread_yield();
         }
